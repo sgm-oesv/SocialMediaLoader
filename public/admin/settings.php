@@ -1,0 +1,97 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__, 2) . '/src/bootstrap.php';
+
+use SMF\AdminPage;
+use SMF\Auth;
+use SMF\Csrf;
+use SMF\FeedService;
+use SMF\Settings;
+use SMF\Util;
+
+Auth::requireLogin(); // vor jeglicher Ausgabe, damit POST-Redirects (302) funktionieren
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Csrf::check($_POST['csrf'] ?? null);
+    Settings::set('cache_ttl', max(0, (int)($_POST['cache_ttl'] ?? 900)));
+    Settings::set('base_url', trim((string)($_POST['base_url'] ?? '')));
+    if (trim((string)($_POST['cron_key'] ?? '')) !== '') {
+        Settings::set('cron_key', trim((string)$_POST['cron_key']));
+    }
+    // Netzwerk-Zugangsdaten: leere Felder behalten den bisherigen Wert.
+    foreach (FeedService::networks() as $n) {
+        $cfg = FeedService::networkConfig($n);
+        foreach (['api_key', 'bearer', 'access_token'] as $field) {
+            $val = trim((string)($_POST["net_{$n}_{$field}"] ?? ''));
+            if ($val !== '') {
+                $cfg[$field] = $val;
+            }
+        }
+        Settings::set('network.' . $n, $cfg);
+    }
+    AdminPage::flash('ok', 'Einstellungen gespeichert.');
+    header('Location: settings.php');
+    exit;
+}
+
+AdminPage::header('Einstellungen', 'settings.php');
+
+function masked(?string $v): string
+{
+    $v = (string)$v;
+    return $v === '' ? '' : '••••' . substr($v, -4);
+}
+
+$cacheTtl = Settings::cacheTtl();
+$baseUrl = Settings::baseUrl();
+$cronKey = Settings::cronKey();
+$labels = FeedService::networkLabels();
+?>
+<h2>Allgemein</h2>
+<div class="card">
+<form method="post">
+    <?= Csrf::field() ?>
+    <label for="cache_ttl">Cache-TTL (Sekunden) — wie lange Feed-Daten gültig bleiben</label>
+    <input id="cache_ttl" type="number" name="cache_ttl" min="0" value="<?= $cacheTtl ?>">
+    <label for="base_url">Öffentliche Basis-URL dieser Installation (für die Embed-Snippets)</label>
+    <input id="base_url" type="text" name="base_url" placeholder="https://feed.example.com" value="<?= Util::e($baseUrl) ?>">
+    <label for="cron_key">Cron-Key (leer lassen = unverändert: <?= Util::e(masked($cronKey)) ?>)</label>
+    <input id="cron_key" type="password" name="cron_key" placeholder="unverändert" autocomplete="off">
+    <button type="submit">Speichern</button>
+</form>
+</div>
+
+<h2>Netzwerk-Zugangsdaten</h2>
+<p class="muted">Werden in der Datenbank gespeichert (config.php bleibt ohne Secrets). Leer lassen = bisheriger Wert bleibt. YouTube/Vimeo brauchen keine Zugangsdaten (öffentlicher RSS).</p>
+<div class="card">
+<form method="post">
+    <?= Csrf::field() ?>
+    <table>
+    <tr><th>Netzwerk</th><th>Feld</th><th>Wert (leer = unverändert)</th></tr>
+    <?php
+    $fields = [
+        'youtube'   => ['api_key' => 'API-Key (nur für @handles nötig)'],
+        'vimeo'     => [],
+        'twitter'   => ['bearer' => 'Bearer Token (API v2)'],
+        'facebook'  => ['access_token' => 'Page Access Token (Graph API)'],
+        'instagram' => ['access_token' => 'Access Token (IG Business/Creator)'],
+        'linkedin'  => ['access_token' => 'OAuth2 Access Token (r_organization_social)'],
+    ];
+    foreach (FeedService::networks() as $n):
+        $cfg = FeedService::networkConfig($n);
+        if (!$fields[$n]): ?>
+        <tr><td class="net-<?= Util::e($n) ?>"><strong><?= Util::e($labels[$n]) ?></strong></td><td colspan="2" class="muted">öffentlicher RSS — kein Token nötig</td></tr>
+        <?php continue; endif; ?>
+        <?php foreach ($fields[$n] as $field => $desc): ?>
+        <tr>
+            <td class="net-<?= Util::e($n) ?>"><strong><?= Util::e($labels[$n]) ?></strong></td>
+            <td><?= Util::e($desc) ?><br><span class="muted">aktuell: <?= Util::e(masked($cfg[$field] ?? '')) ?></span></td>
+            <td><input type="password" name="net_<?= Util::e($n) ?>_<?= Util::e($field) ?>" placeholder="neu setzen" autocomplete="off"></td>
+        </tr>
+        <?php endforeach; ?>
+    <?php endforeach; ?>
+    </table>
+    <button type="submit">Speichern</button>
+</form>
+</div>
+<?php AdminPage::footer(); ?>

@@ -1,0 +1,5 @@
+# Niemals echte Zugangsdaten einchecken (Repo ist öffentlich!)
+config.php
+*.log
+.DS_Store
+/dist/

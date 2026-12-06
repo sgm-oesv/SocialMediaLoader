@@ -1,0 +1,14 @@
+# Fallback, falls das Repo selbst als DocumentRoot dient (empfohlen: DocumentRoot auf public/ richten).
+# Sperrt src/, sql/, tests/ und config.php und routet alles andere nach public/.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RedirectMatch 403 ^/(src|sql|tests)(/|$)
+<FilesMatch "^config\.php$">
+Require all denied
+</FilesMatch>
+RewriteRule ^public/ - [L]
+RewriteRule ^(.*)$ public/$1 [L,QSA]
+</IfModule>
+<FilesMatch "^(config\.php|.*\.sql|\.gitignore)$">
+Require all denied
+</FilesMatch>

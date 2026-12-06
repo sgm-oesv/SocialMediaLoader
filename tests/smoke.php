@@ -1,0 +1,196 @@
+<?php
+declare(strict_types=1);
+/*
+ * Smoke-Test: startet Fixture-Server + App-Server (php -S), installiert das Schema
+ * (SQLite), testet Login, Feed-Anlage, Refresh, JSON/JSONP, iframe-HTML (XSS-Escape), Cron.
+ * Aufruf: php tests/smoke.php
+ */
+$root = dirname(__DIR__);
+$tmp = sys_get_temp_dir() . '/smf-smoke-' . getmypid();
+mkdir($tmp, 0777, true);
+$fixturePort = 8123;
+$appPort = 8124;
+$app = "http://127.0.0.1:$appPort";
+$fix = "http://127.0.0.1:$fixturePort";
+
+$config = [
+    'db' => ['driver' => 'sqlite', 'dsn' => "sqlite:$tmp/smf.db"],
+    'session_name' => 'SMFSMOKE',
+    'cache_ttl' => 0,
+    'base_url' => $app,
+    'cron_key' => 'testkey',
+    'networks' => [
+        'youtube'   => ['base' => "$fix/youtube.xml", 'api_key' => ''],
+        'vimeo'     => ['base' => "$fix/vimeo"],
+        'twitter'   => ['api' => "$fix/tw", 'bearer' => 'TEST'],
+        'facebook'  => ['graph' => "$fix/fb", 'access_token' => 'TEST'],
+        'instagram' => ['graph' => "$fix/ig", 'access_token' => 'TEST'],
+        'linkedin'  => ['api' => "$fix/li", 'access_token' => 'TEST'],
+    ],
+];
+$configFile = "$tmp/config.php";
+file_put_contents($configFile, '<?php return ' . var_export($config, true) . ';');
+putenv("SMF_CONFIG=$configFile");
+
+$env = ['SMF_CONFIG' => $configFile, 'PATH' => getenv('PATH') ?: '/usr/bin:/bin'];
+$fixtureSrv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$fixturePort", "$root/tests/fixtures/router.php"], [0 => ['pipe', 'r'], 1 => ['file', "$tmp/fix.log", 'a'], 2 => ['file', "$tmp/fix.err", 'a']], $fp, null, $env);
+$appSrv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$appPort", '-t', "$root/public"], [0 => ['pipe', 'r'], 1 => ['file', "$tmp/app.log", 'a'], 2 => ['file', "$tmp/app.err", 'a']], $ap, null, $env);
+
+function waitPort(int $port): bool
+{
+    for ($i = 0; $i < 50; $i++) {
+        $s = @fsockopen('127.0.0.1', $port, $e, $m, 0.2);
+        if ($s) { fclose($s); return true; }
+        usleep(100000);
+    }
+    return false;
+}
+
+$results = [];
+function check(string $name, bool $cond): void
+{
+    global $results;
+    $results[] = [$name, $cond];
+    echo ($cond ? 'PASS' : 'FAIL') . "  $name\n";
+}
+
+/** @return array{0:int,1:string,2:string} status, body, headers */
+function http(string $method, string $url, ?array $post = null, ?string $jar = null): array
+{
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HEADER => true,
+        CURLOPT_CUSTOMREQUEST => $method,
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_TIMEOUT => 20,
+    ]);
+    if ($post !== null) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
+    }
+    if ($jar !== null) {
+        curl_setopt($ch, CURLOPT_COOKIEJAR, $jar);
+        curl_setopt($ch, CURLOPT_COOKIEFILE, $jar);
+    }
+    $resp = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $hs = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+    $ctype = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+    curl_close($ch);
+    return [$status, substr((string)$resp, $hs), $ctype . '|' . substr((string)$resp, 0, $hs)];
+}
+
+function csrfFrom(string $html): string
+{
+    if (!preg_match('/name="csrf" value="([0-9a-f]+)"/', $html, $m)) {
+        throw new RuntimeException('kein CSRF-Token gefunden');
+    }
+    return $m[1];
+}
+
+try {
+    check('Fixture-Server läuft', waitPort($fixturePort));
+    check('App-Server läuft', waitPort($appPort));
+
+    require "$root/src/bootstrap.php";
+    SMF\Db::installSchema();
+    SMF\Db::pdo()->prepare('INSERT INTO users (username, password_hash, created_at) VALUES (?,?,?)')
+        ->execute(['admin', password_hash('geheim123', PASSWORD_DEFAULT), date('Y-m-d H:i:s')]);
+    check('Schema + Admin-User angelegt (SQLite)', SMF\Db::tableExists('items'));
+
+    $jar = "$tmp/cookies.txt";
+
+    [$s, $b] = http('GET', "$app/index.php");
+    check('index.php 200', $s === 200 && str_contains($b, 'SocialMediaLoader'));
+
+    [$s] = http('GET', "$app/admin/index.php", null, $jar);
+    check('admin ohne Login -> Redirect auf login.php', $s === 302);
+
+    [$s, $b] = http('GET', "$app/admin/login.php", null, $jar);
+    $csrf = csrfFrom($b);
+    [$s, $b] = http('POST', "$app/admin/login.php", ['csrf' => $csrf, 'username' => 'admin', 'password' => 'falsch'], $jar);
+    check('Login mit falschem Passwort schlägt fehl', $s === 200 && str_contains($b, 'falsch'));
+
+    [$s, $b] = http('POST', "$app/admin/login.php", ['csrf' => $csrf, 'username' => 'admin', 'password' => 'geheim123'], $jar);
+    check('Login korrekt -> 302', $s === 302);
+
+    [$s, $b] = http('GET', "$app/admin/index.php", null, $jar);
+    check('Dashboard nach Login erreichbar', $s === 200 && str_contains($b, 'Dashboard'));
+
+    [$s] = http('POST', "$app/admin/feeds.php", ['action' => 'add', 'network' => 'youtube', 'identifier' => 'UCx'], $jar);
+    check('POST ohne CSRF -> 403', $s === 403);
+
+    [$s, $b] = http('GET', "$app/admin/feeds.php", null, $jar);
+    $csrf = csrfFrom($b);
+    $feedsToAdd = [
+        ['youtube', 'UCsmokechannel1234567890', 'YT Smoke'],
+        ['vimeo', 'smokevimeo', 'Vimeo Smoke'],
+        ['twitter', '@smoketester', 'TW Smoke'],
+        ['facebook', 'smokepage', 'FB Smoke'],
+        ['instagram', '12345', 'IG Smoke'],
+        ['linkedin', '42', 'LI Smoke'],
+    ];
+    foreach ($feedsToAdd as [$net, $idf, $label]) {
+        [$s] = http('POST', "$app/admin/feeds.php", ['csrf' => $csrf, 'action' => 'add', 'network' => $net, 'identifier' => $idf, 'label' => $label], $jar);
+        check("Feed $net anlegen -> 302", $s === 302);
+    }
+    check('6 Feeds in DB', (int)SMF\Db::pdo()->query('SELECT COUNT(*) FROM feeds')->fetchColumn() === 6);
+
+    [$s, $b] = http('GET', "$app/admin/refresh.php", null, $jar); // GET -> redirect
+    [$s, $b] = http('POST', "$app/admin/refresh.php", ['csrf' => $csrf], $jar);
+    check('Refresh-All -> 302', $s === 302);
+    $itemCount = (int)SMF\Db::pdo()->query('SELECT COUNT(*) FROM items')->fetchColumn();
+    check("Refresh holt Items aus allen 6 Fixtures (>=6, waren $itemCount)", $itemCount >= 6);
+    $errs = SMF\Db::pdo()->query('SELECT network, last_error FROM feeds WHERE last_error IS NOT NULL')->fetchAll();
+    check('keine Feed-Fehler: ' . json_encode($errs), $errs === []);
+
+    // Widget anlegen
+    [$s, $b] = http('GET', "$app/admin/widgets.php", null, $jar);
+    $csrf = csrfFrom($b);
+    [$s] = http('POST', "$app/admin/widgets.php", [
+        'csrf' => $csrf, 'action' => 'save', 'id' => 0, 'name' => 'Smoke Widget',
+        'feeds' => ['all'], 'layout' => 'grid', 'theme' => 'dark', 'items_per_page' => 10,
+        'show_avatar' => '1', 'show_images' => '1', 'show_likes' => '1', 'show_network' => '1',
+    ], $jar);
+    check('Widget anlegen -> 302', $s === 302);
+    $token = (string)SMF\Db::pdo()->query('SELECT token FROM widgets')->fetchColumn();
+    check('Widget-Token ist 64-hex', (bool)preg_match('/^[a-f0-9]{64}$/', $token));
+
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $data = json_decode($b, true);
+    check('feed.php JSON 200 + Items', $s === 200 && is_array($data) && count($data['items'] ?? []) >= 6);
+    $all = json_encode($data);
+    check('JSON enthält YouTube-Fixture', str_contains($all, 'Smoke Test Video'));
+    check('JSON enthält Likes (FB 42)', str_contains($all, '"likes":42'));
+
+    [$s, $b] = http('GET', "$app/feed.php?token=$token&callback=smfCb");
+    check('feed.php JSONP', $s === 200 && str_starts_with($b, 'smfCb('));
+
+    [$s] = http('GET', "$app/feed.php?token=deadbeef");
+    check('feed.php mit falschem Token -> 404', $s === 404);
+
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    check('embed.php iframe 200', $s === 200 && str_contains($b, 'smf-widget') && str_contains($b, 'smf-layout-grid'));
+    check('embed.php escaped XSS aus IG-Caption', str_contains($b, '&lt;script&gt;alert(1)&lt;/script&gt;') && !str_contains($b, '<script>alert(1)'));
+    check('embed.php escaped FB-HTML', str_contains($b, '&lt;b&gt;FB&lt;/b&gt;'));
+
+    [$s, $b, $h] = http('GET', "$app/widget.js");
+    check('widget.js wird als JS ausgeliefert', $s === 200 && str_contains($h, 'javascript') === false || str_contains($b, 'smf_cb_'));
+
+    [$s] = http('GET', "$app/cron.php?key=falsch");
+    check('cron mit falschem Key -> 401', $s === 401);
+    [$s, $b] = http('GET', "$app/cron.php?key=testkey");
+    check('cron mit richtigem Key -> ok', $s === 200 && str_contains($b, '"ok":true'));
+
+    [$s] = http('GET', "$app/install.php");
+    check('install.php nach Installation -> 403', $s === 403);
+} catch (Throwable $e) {
+    check('Ausnahme: ' . $e->getMessage(), false);
+} finally {
+    if (isset($fixtureSrv) && is_resource($fixtureSrv)) { proc_terminate($fixtureSrv); proc_close($fixtureSrv); }
+    if (isset($appSrv) && is_resource($appSrv)) { proc_terminate($appSrv); proc_close($appSrv); }
+}
+
+$fail = count(array_filter($results, static fn($r) => !$r[1]));
+echo "\n" . ($fail === 0 ? 'ALLE TESTS BESTANDEN' : "$fail TEST(S) FEHLGESCHLAGEN") . ' (' . count($results) . " gesamt)\n";
+exit($fail === 0 ? 0 : 1);

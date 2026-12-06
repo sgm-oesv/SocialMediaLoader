@@ -1,0 +1,92 @@
+<?php
+declare(strict_types=1);
+
+namespace SMF;
+
+/** Session-Login mit password_hash, ID-Regeneration und IP-Throttle. */
+final class Auth
+{
+    public static function start(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            return;
+        }
+        $name = smf_config()['session_name'] ?? 'SMFADMIN';
+        $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        session_set_cookie_params([
+            'lifetime' => 0,
+            'path'     => '/',
+            'httponly' => true,
+            'samesite' => 'Lax',
+            'secure'   => $secure,
+        ]);
+        session_name($name);
+        session_start();
+    }
+
+    /** @return array{id:int,username:string}|null */
+    public static function user(): ?array
+    {
+        self::start();
+        if (empty($_SESSION['uid'])) {
+            return null;
+        }
+        return ['id' => (int)$_SESSION['uid'], 'username' => (string)($_SESSION['uname'] ?? '')];
+    }
+
+    public static function requireLogin(): void
+    {
+        if (self::user() === null) {
+            header('Location: login.php');
+            exit;
+        }
+    }
+
+    public static function attempt(string $username, string $password): bool
+    {
+        self::start();
+        $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'cli');
+        $pdo = Db::pdo();
+
+        $st = $pdo->prepare('SELECT fails, blocked_until FROM login_throttle WHERE ip = ?');
+        $st->execute([$ip]);
+        $throttle = $st->fetch() ?: null;
+        if ($throttle && $throttle['blocked_until'] && strtotime((string)$throttle['blocked_until']) > time()) {
+            return false; // temporär gesperrt
+        }
+
+        $st = $pdo->prepare('SELECT id, username, password_hash FROM users WHERE username = ?');
+        $st->execute([$username]);
+        $u = $st->fetch();
+
+        if (!$u || !password_verify($password, (string)$u['password_hash'])) {
+            $fails = (int)($throttle['fails'] ?? 0) + 1;
+            $blocked = $fails >= 5 ? date('Y-m-d H:i:s', time() + 900) : null;
+            if (Db::driver() === 'sqlite') {
+                $st = $pdo->prepare('INSERT INTO login_throttle (ip, fails, blocked_until) VALUES (?, ?, ?) ON CONFLICT(ip) DO UPDATE SET fails = excluded.fails, blocked_until = excluded.blocked_until');
+            } else {
+                $st = $pdo->prepare('INSERT INTO login_throttle (ip, fails, blocked_until) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE fails = VALUES(fails), blocked_until = VALUES(blocked_until)');
+            }
+            $st->execute([$ip, $fails, $blocked]);
+            return false;
+        }
+
+        $pdo->prepare('DELETE FROM login_throttle WHERE ip = ?')->execute([$ip]);
+        $pdo->prepare('UPDATE users SET last_login = ? WHERE id = ?')->execute([date('Y-m-d H:i:s'), $u['id']]);
+        session_regenerate_id(true);
+        $_SESSION['uid'] = (int)$u['id'];
+        $_SESSION['uname'] = (string)$u['username'];
+        return true;
+    }
+
+    public static function logout(): void
+    {
+        self::start();
+        $_SESSION = [];
+        if (ini_get('session.use_cookies')) {
+            $p = session_get_cookie_params();
+            setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'] ?? '', (bool)$p['secure'], (bool)$p['httponly']);
+        }
+        session_destroy();
+    }
+}

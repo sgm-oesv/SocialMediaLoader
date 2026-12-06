@@ -1,0 +1,209 @@
+<?php
+declare(strict_types=1);
+
+namespace SMF;
+
+use SMF\Feeds\Facebook;
+use SMF\Feeds\Instagram;
+use SMF\Feeds\LinkedIn;
+use SMF\Feeds\Twitter;
+use SMF\Feeds\Vimeo;
+use SMF\Feeds\YouTube;
+
+/** Holt Feeds, cached sie in der DB (items) und pflegt last_fetch/last_error. */
+final class FeedService
+{
+    public static function networks(): array
+    {
+        return ['youtube', 'vimeo', 'twitter', 'facebook', 'instagram', 'linkedin'];
+    }
+
+    public static function networkLabels(): array
+    {
+        return [
+            'youtube'   => 'YouTube',
+            'vimeo'     => 'Vimeo',
+            'twitter'   => 'X/Twitter',
+            'facebook'  => 'Facebook',
+            'instagram' => 'Instagram',
+            'linkedin'  => 'LinkedIn',
+        ];
+    }
+
+    /** Kennung-Hinweise fürs Admin-Formular. */
+    public static function identifierHints(): array
+    {
+        return [
+            'youtube'   => 'Channel-ID (UC…), @handle (braucht API-Key) oder Legacy-Benutzername',
+            'vimeo'     => 'Benutzername, channels/<name> oder groups/<name>',
+            'twitter'   => '@benutzername oder numerische User-ID',
+            'facebook'  => 'Seiten-ID oder Seiten-Name',
+            'instagram' => 'numerische Instagram-Account-ID (Business/Creator)',
+            'linkedin'  => 'Organisations-ID (numerisch)',
+        ];
+    }
+
+    /** Netzwerk-Config: config.php-Defaults, darüber DB-Settings (Admin). */
+    public static function networkConfig(string $network): array
+    {
+        $cfg = smf_config()['networks'][$network] ?? [];
+        if (!is_array($cfg)) {
+            $cfg = [];
+        }
+        $db = Settings::get('network.' . $network);
+        if (is_array($db)) {
+            $cfg = array_merge($cfg, $db);
+        }
+        return $cfg;
+    }
+
+    public static function fetcher(string $network): Fetcher
+    {
+        return match ($network) {
+            'youtube'   => new YouTube(),
+            'vimeo'     => new Vimeo(),
+            'twitter'   => new Twitter(),
+            'facebook'  => new Facebook(),
+            'instagram' => new Instagram(),
+            'linkedin'  => new LinkedIn(),
+            default     => throw new \InvalidArgumentException("Unbekanntes Netzwerk: $network"),
+        };
+    }
+
+    /** @return array{ok:bool,count:int,error:?string} */
+    public static function refreshFeed(int $feedId): array
+    {
+        $pdo = Db::pdo();
+        $st = $pdo->prepare('SELECT * FROM feeds WHERE id = ?');
+        $st->execute([$feedId]);
+        $feed = $st->fetch();
+        if (!$feed) {
+            return ['ok' => false, 'count' => 0, 'error' => 'Feed nicht gefunden'];
+        }
+        try {
+            $items = self::fetcher((string)$feed['network'])
+                ->fetch((string)$feed['identifier'], self::networkConfig((string)$feed['network']));
+            $count = 0;
+            foreach ($items as $it) {
+                self::upsertItem($feedId, $it);
+                $count++;
+            }
+            $st = $pdo->prepare('UPDATE feeds SET last_fetch = ?, last_error = NULL WHERE id = ?');
+            $st->execute([date('Y-m-d H:i:s'), $feedId]);
+            return ['ok' => true, 'count' => $count, 'error' => null];
+        } catch (\Throwable $e) {
+            $st = $pdo->prepare('UPDATE feeds SET last_error = ? WHERE id = ?');
+            $st->execute([mb_substr($e->getMessage(), 0, 1000), $feedId]);
+            return ['ok' => false, 'count' => 0, 'error' => $e->getMessage()];
+        }
+    }
+
+    /** @param array<string,mixed> $it */
+    private static function upsertItem(int $feedId, array $it): void
+    {
+        $pdo = Db::pdo();
+        $cols = 'feed_id, external_id, author_name, author_handle, author_avatar, content, permalink, image_url, published_at, likes, raw, fetched_at';
+        $vals = [$feedId, (string)$it['external_id'], $it['author_name'] ?? null, $it['author_handle'] ?? null,
+            $it['author_avatar'] ?? null, $it['content'] ?? null, $it['permalink'] ?? null, $it['image_url'] ?? null,
+            $it['published_at'] ?? null, (int)($it['likes'] ?? 0), $it['raw'] ?? null, date('Y-m-d H:i:s')];
+        $ph = rtrim(str_repeat('?,', count($vals)), ',');
+        if (Db::driver() === 'sqlite') {
+            $sql = "INSERT INTO items ($cols) VALUES ($ph) ON CONFLICT(feed_id, external_id) DO UPDATE SET "
+                . 'author_name=excluded.author_name, author_handle=excluded.author_handle, author_avatar=excluded.author_avatar, '
+                . 'content=excluded.content, permalink=excluded.permalink, image_url=excluded.image_url, published_at=excluded.published_at, '
+                . 'likes=excluded.likes, raw=excluded.raw, fetched_at=excluded.fetched_at';
+        } else {
+            $sql = "INSERT INTO items ($cols) VALUES ($ph) ON DUPLICATE KEY UPDATE "
+                . 'author_name=VALUES(author_name), author_handle=VALUES(author_handle), author_avatar=VALUES(author_avatar), '
+                . 'content=VALUES(content), permalink=VALUES(permalink), image_url=VALUES(image_url), published_at=VALUES(published_at), '
+                . 'likes=VALUES(likes), raw=VALUES(raw), fetched_at=VALUES(fetched_at)';
+        }
+        $pdo->prepare($sql)->execute($vals);
+    }
+
+    /** Alle aktivierten Feeds aktualisieren, die älter als cache_ttl sind (mit Lock gegen Doppel-Läufe). */
+    public static function refreshStale(): array
+    {
+        $lock = Settings::get('refresh_lock', 0);
+        if ($lock && (time() - (int)$lock) < 60) {
+            return ['skipped' => true, 'refreshed' => []];
+        }
+        Settings::set('refresh_lock', time());
+        try {
+            $ttl = Settings::cacheTtl();
+            $st = Db::pdo()->query('SELECT id FROM feeds WHERE enabled = 1');
+            $refreshed = [];
+            foreach ($st->fetchAll() as $row) {
+                $feedId = (int)$row['id'];
+                $f = Db::pdo()->prepare('SELECT last_fetch FROM feeds WHERE id = ?');
+                $f->execute([$feedId]);
+                $last = $f->fetchColumn();
+                if ($last && (time() - strtotime((string)$last . ' UTC')) < $ttl) {
+                    continue;
+                }
+                $refreshed[] = ['feed_id' => $feedId] + self::refreshFeed($feedId);
+            }
+            return ['skipped' => false, 'refreshed' => $refreshed];
+        } finally {
+            Settings::set('refresh_lock', 0);
+        }
+    }
+
+    /** Alle aktivierten Feeds sofort aktualisieren (Admin-Button / Cron). */
+    public static function refreshAll(): array
+    {
+        $st = Db::pdo()->query('SELECT id FROM feeds WHERE enabled = 1 ORDER BY sort_order, id');
+        $out = [];
+        foreach ($st->fetchAll() as $row) {
+            $feedId = (int)$row['id'];
+            $out[] = ['feed_id' => $feedId] + self::refreshFeed($feedId);
+        }
+        return $out;
+    }
+
+    /** Items eines Widgets (neueste zuerst, Limit). @return list<array<string,mixed>> */
+    public static function widgetItems(array $widget, ?int $limit = null): array
+    {
+        $pdo = Db::pdo();
+        $feedIds = json_decode((string)$widget['feeds_json'], true);
+        if (!is_array($feedIds) || $feedIds === []) {
+            $feedIds = ['all'];
+        }
+        if ($feedIds === ['all']) {
+            $st = $pdo->query('SELECT id FROM feeds WHERE enabled = 1');
+            $feedIds = array_map('intval', array_column($st->fetchAll(), 'id'));
+        } else {
+            $feedIds = array_map('intval', $feedIds);
+            $st = $pdo->prepare('SELECT id FROM feeds WHERE enabled = 1 AND id IN (' . rtrim(str_repeat('?,', count($feedIds)), ',') . ')');
+            $st->execute($feedIds);
+            $feedIds = array_map('intval', array_column($st->fetchAll(), 'id'));
+        }
+        if (!$feedIds) {
+            return [];
+        }
+        $limit = max(1, min(50, $limit ?? (int)$widget['items_per_page']));
+        $in = rtrim(str_repeat('?,', count($feedIds)), ',');
+        $sql = "SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
+            . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit";
+        $st = $pdo->prepare($sql);
+        $st->execute($feedIds);
+        $out = [];
+        foreach ($st->fetchAll() as $r) {
+            $out[] = [
+                'id'            => (int)$r['id'],
+                'network'       => (string)$r['network'],
+                'feed_label'    => (string)$r['feed_label'],
+                'author_name'   => (string)($r['author_name'] ?? ''),
+                'author_handle' => (string)($r['author_handle'] ?? ''),
+                'author_avatar' => Util::safeUrl($r['author_avatar'] ?? null),
+                'content'       => (string)($r['content'] ?? ''),
+                'permalink'     => Util::safeUrl($r['permalink'] ?? null),
+                'image_url'     => Util::safeUrl($r['image_url'] ?? null),
+                'published_at'  => (string)($r['published_at'] ?? ''),
+                'time_ago'      => Util::timeAgo((string)($r['published_at'] ?? '')),
+                'likes'         => (int)($r['likes'] ?? 0),
+            ];
+        }
+        return $out;
+    }
+}

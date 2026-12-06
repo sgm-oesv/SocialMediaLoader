@@ -1,0 +1,15 @@
+<?php
+// Router für den lokalen Fixture-Server (php -S 127.0.0.1:PORT tests/fixtures/router.php)
+$p = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$dir = __DIR__;
+if (str_contains($p, 'youtube'))            { $f = 'youtube.xml'; $ct = 'application/rss+xml'; }
+elseif (str_contains($p, 'vimeo'))          { $f = 'vimeo.xml'; $ct = 'application/rss+xml'; }
+elseif (str_contains($p, 'by/username'))    { $f = 'twitter_user.json'; $ct = 'application/json'; }
+elseif (str_contains($p, '/tweets'))        { $f = 'twitter_tweets.json'; $ct = 'application/json'; }
+elseif (str_contains($p, '/fb/'))           { $f = 'fb.json'; $ct = 'application/json'; }
+elseif (str_contains($p, '/ig/'))           { $f = 'ig.json'; $ct = 'application/json'; }
+elseif (str_contains($p, 'ugcPosts'))       { $f = 'li.json'; $ct = 'application/json'; }
+elseif (str_contains($p, 'organizations'))  { $f = 'li_org.json'; $ct = 'application/json'; }
+else { http_response_code(404); exit('no fixture for ' . $p); }
+header('Content-Type: ' . $ct);
+readfile($dir . '/' . $f);

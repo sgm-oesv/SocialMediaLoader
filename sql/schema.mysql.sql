@@ -1,0 +1,65 @@
+-- SocialMediaLoader — Schema für MySQL 5.7+/8.0 (utf8mb4, InnoDB)
+CREATE TABLE IF NOT EXISTS users (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(64) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  created_at DATETIME NOT NULL,
+  last_login DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS settings (
+  `key` VARCHAR(128) PRIMARY KEY,
+  value TEXT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS feeds (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  network VARCHAR(16) NOT NULL,
+  label VARCHAR(128) NOT NULL,
+  identifier VARCHAR(255) NOT NULL,
+  enabled TINYINT(1) NOT NULL DEFAULT 1,
+  last_fetch DATETIME NULL,
+  last_error TEXT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_feed (network, identifier)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS items (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  feed_id INT UNSIGNED NOT NULL,
+  external_id VARCHAR(191) NOT NULL,
+  author_name VARCHAR(191) NULL,
+  author_handle VARCHAR(191) NULL,
+  author_avatar VARCHAR(512) NULL,
+  content TEXT NULL,
+  permalink VARCHAR(512) NULL,
+  image_url VARCHAR(512) NULL,
+  published_at DATETIME NULL,
+  likes INT UNSIGNED NULL,
+  raw JSON NULL,
+  fetched_at DATETIME NOT NULL,
+  UNIQUE KEY uq_item (feed_id, external_id),
+  KEY idx_pub (feed_id, published_at),
+  CONSTRAINT fk_items_feed FOREIGN KEY (feed_id) REFERENCES feeds(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS widgets (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(128) NOT NULL,
+  token VARCHAR(64) NOT NULL UNIQUE,
+  feeds_json JSON NOT NULL,
+  layout VARCHAR(16) NOT NULL DEFAULT 'list',
+  theme VARCHAR(16) NOT NULL DEFAULT 'light',
+  items_per_page INT NOT NULL DEFAULT 10,
+  show_avatar TINYINT(1) NOT NULL DEFAULT 1,
+  show_images TINYINT(1) NOT NULL DEFAULT 1,
+  show_likes TINYINT(1) NOT NULL DEFAULT 1,
+  show_network TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS login_throttle (
+  ip VARCHAR(45) PRIMARY KEY,
+  fails INT NOT NULL DEFAULT 0,
+  blocked_until DATETIME NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

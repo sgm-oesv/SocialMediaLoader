@@ -1,0 +1,48 @@
+<?php
+declare(strict_types=1);
+
+namespace SMF;
+
+/** Schlüssel/Wert-Speicher in der DB (JSON-kodiert). DB-Wert schlägt config.php. */
+final class Settings
+{
+    /** @return mixed */
+    public static function get(string $key, $default = null)
+    {
+        $st = Db::pdo()->prepare('SELECT value FROM settings WHERE `key` = ?');
+        $st->execute([$key]);
+        $row = $st->fetch();
+        if (!$row) {
+            return $default;
+        }
+        $decoded = json_decode($row['value'], true);
+        return ($decoded === null && $row['value'] !== 'null') ? $row['value'] : $decoded;
+    }
+
+    /** @param mixed $value */
+    public static function set(string $key, $value): void
+    {
+        $json = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if (Db::driver() === 'sqlite') {
+            $st = Db::pdo()->prepare('INSERT INTO settings (`key`, value) VALUES (?, ?) ON CONFLICT(`key`) DO UPDATE SET value = excluded.value');
+        } else {
+            $st = Db::pdo()->prepare('INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)');
+        }
+        $st->execute([$key, $json]);
+    }
+
+    public static function cacheTtl(): int
+    {
+        return max(0, (int)self::get('cache_ttl', smf_config()['cache_ttl'] ?? 900));
+    }
+
+    public static function baseUrl(): string
+    {
+        return rtrim((string)self::get('base_url', smf_config()['base_url'] ?? ''), '/');
+    }
+
+    public static function cronKey(): string
+    {
+        return (string)self::get('cron_key', smf_config()['cron_key'] ?? '');
+    }
+}
