@@ -39,7 +39,7 @@ final class FeedService
             'twitter'   => '@benutzername oder numerische User-ID',
             'facebook'  => 'Seiten-ID oder Seiten-Name',
             'instagram' => 'numerische Instagram-Account-ID (Business/Creator)',
-            'linkedin'  => 'Organisations-ID (numerisch)',
+            'linkedin'  => 'Organisations-ID (numerisch) oder urn:li:organization:… / urn:li:person:…',
         ];
     }
 

@@ -29,19 +29,30 @@ final class LinkedIn implements Fetcher
         if (!empty($cfg['version'])) {
             $headers[] = 'LinkedIn-Version: ' . $cfg['version'];
         }
-        $urn = str_starts_with($identifier, 'urn:') ? $identifier : 'urn:li:organization:' . $identifier;
-        $orgId = str_starts_with($identifier, 'urn:') ? substr($identifier, (int)strrpos($identifier, ':') + 1) : $identifier;
+        // Kennung: Organisations-ID / urn:li:organization:... ODER Person: urn:li:person:... / person:...
+        if (str_starts_with($identifier, 'urn:li:person:')) {
+            $urn = $identifier;
+        } elseif (str_starts_with($identifier, 'person:')) {
+            $urn = 'urn:li:person:' . substr($identifier, 7);
+        } elseif (str_starts_with($identifier, 'urn:')) {
+            $urn = $identifier;
+        } else {
+            $urn = 'urn:li:organization:' . $identifier;
+        }
+        $orgId = substr($urn, (int)strrpos($urn, ':') + 1);
 
-        // Anzeigename der Organisation nur best-effort (403 ACCESS_DENIED organizations.GET.NO_VERSION
-        // ist ohne Extra-Recht normal) — Fallback auf die ID:
+        // Anzeigename nur best-effort (403 ACCESS_DENIED organizations.GET.NO_VERSION ist ohne
+        // Extra-Recht normal) — Fallback auf die ID:
         $orgName = 'LinkedIn ' . $orgId;
-        try {
-            $org = Http::getJson("$api/organizations/" . rawurlencode($orgId) . '?projection=(id,localizedName)', $headers);
-            if (!empty($org['localizedName'])) {
-                $orgName = (string)$org['localizedName'];
+        if (str_contains($urn, ':organization:')) {
+            try {
+                $org = Http::getJson("$api/organizations/" . rawurlencode($orgId) . '?projection=(id,localizedName)', $headers);
+                if (!empty($org['localizedName'])) {
+                    $orgName = (string)$org['localizedName'];
+                }
+            } catch (\Throwable $e) {
+                // ignorieren — Name ist optional
             }
-        } catch (\Throwable $e) {
-            // ignorieren — Name ist optional
         }
 
         // Primär: ugcPosts (braucht r_organization_social). Bei 403 Fallback auf älteres /shares.

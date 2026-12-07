@@ -163,6 +163,10 @@ try {
     $shares = (new SMF\Feeds\LinkedIn())->fetch('42', ['api' => "http://127.0.0.1:$fixturePort/lishares", 'access_token' => 'TEST']);
     check('LinkedIn: Fallback auf /shares liefert Items', count($shares) >= 1 && str_contains((string)$shares[0]['content'], 'Share Fallback'));
 
+    // LinkedIn: Personen-Kennung urn:li:person:... wird durchgereicht
+    $person = (new SMF\Feeds\LinkedIn())->fetch('urn:li:person:abc123', ['api' => "http://127.0.0.1:$fixturePort/li", 'access_token' => 'TEST']);
+    check('LinkedIn: Personen-URN (urn:li:person:...) unterstützt', count($person) >= 1);
+
     // Widget anlegen
     [$s, $b] = http('GET', "$app/admin/widgets.php", null, $jar);
     $csrf = csrfFrom($b);
