@@ -38,7 +38,9 @@ $add(in_array('mysql', $pdoDrivers, true) ? 'ok' : (in_array('sqlite', $pdoDrive
 
 // --- 3. Dateien ---------------------------------------------------------------
 foreach (['src/bootstrap.php', 'sql/schema.mysql.sql', 'sql/schema.sqlite.sql', 'admin/login.php', 'feed.php', 'embed.php', 'widget.js'] as $f) {
-    $add(is_file("$ROOT/public/$f") || is_file("$ROOT/$f") ? 'ok' : 'fail', "Datei: $f", is_file("$ROOT/public/$f") || is_file("$ROOT/$f") ? 'gefunden' : 'FEHLT — Upload unvollständig?');
+    $ok1 = @is_file("$ROOT/public/$f");
+    $ok2 = @is_file("$ROOT/$f"); // @ unterdrückt open_basedir-Warnungen
+    $add($ok1 || $ok2 ? 'ok' : 'fail', "Datei: $f", $ok1 || $ok2 ? 'gefunden' : 'FEHLT — Upload unvollständig?');
 }
 
 // --- 4. config.php ------------------------------------------------------------
@@ -49,7 +51,7 @@ if (!is_file($configFile)) {
     $cfg = require $configFile;
     $add(is_array($cfg) ? 'ok' : 'fail', 'config.php', is_array($cfg) ? 'lesbar, liefert Array' : 'FEHLER: muss Array zurückgeben');
     if (is_array($cfg)) {
-        $add(is_writable($configFile) ? 'ok' : 'warn', 'config.php beschreibbar', is_writable($configFile) ? 'ja' : 'nein (nur Info — Datei kann manuell gepflegt werden)');
+        $add(@is_writable($configFile) ? 'ok' : 'warn', 'config.php beschreibbar', @is_writable($configFile) ? 'ja' : 'nein (nur Info — Datei kann manuell gepflegt werden)');
         // --- 5. Datenbank-Verbindung -------------------------------------------
         $db = $cfg['db'] ?? [];
         $driver = $db['driver'] ?? 'mysql';
@@ -64,7 +66,7 @@ if (!is_file($configFile)) {
             if ($driver === 'sqlite') {
                 $dbFile = (string)($db['dsn'] ?? '');
                 $path = str_starts_with($dbFile, 'sqlite:') ? substr($dbFile, 7) : $dbFile;
-                $writable = is_writable(dirname($path));
+                $writable = @is_writable(dirname($path));
                 $add($writable ? 'ok' : 'warn', 'Datenbank (SQLite)', "verbunden — Datei: $path, Verzeichnis beschreibbar: " . ($writable ? 'ja' : 'NEIN'));
             } else {
                 $v = $pdo->query('SELECT VERSION()')->fetchColumn();
@@ -101,28 +103,34 @@ if (!is_file($configFile)) {
 }
 
 // --- 6. Schreibrechte ---------------------------------------------------------
-$add(is_writable($ROOT) ? 'ok' : 'warn', 'Repo-Root beschreibbar', is_writable($ROOT) ? 'ja (config.php kann angelegt werden)' : 'nein — config.php manuell per SFTP anlegen');
+$add(@is_writable($ROOT) ? 'ok' : 'warn', 'Repo-Root beschreibbar', @is_writable($ROOT) ? 'ja (config.php kann angelegt werden)' : 'nein — config.php manuell per SFTP anlegen');
 
 // --- 7. Session (echter Test statt is_writable: Debian nutzt 1733 root:root,
 //     da meldet is_writable() false, obwohl PHP schreiben darf) -----------------
 $sp = session_save_path() ?: sys_get_temp_dir();
-$sessOk = false;
-$sessDetail = "$sp";
-if (is_dir($sp)) {
-    // tempnam() würde bei fehlendem Schreibrecht heimlich auf /tmp ausweichen —
-    // deshalb direkt fopen (fällt nicht zurück):
-    $probeFile = $sp . '/.smf_probe_' . bin2hex(random_bytes(4));
-    $fh = @fopen($probeFile, 'w');
-    if ($fh !== false) {
-        fclose($fh);
-        @unlink($probeFile);
-        $sessOk = true;
-        $sessDetail .= ' — beschreibbar (Datei-Test bestanden)';
+$probe = static function (string $dir): bool {
+    if ($dir === '' || !@is_dir($dir)) { // @ unterdrückt open_basedir-Warnungen
+        return false;
     }
-}
+    // tempnam() würde bei fehlendem Schreibrecht heimlich auf /tmp ausweichen — direkt fopen:
+    $f = $dir . '/.smf_probe_' . bin2hex(random_bytes(4));
+    $fh = @fopen($f, 'w');
+    if ($fh === false) {
+        return false;
+    }
+    fclose($fh);
+    @unlink($f);
+    return true;
+};
+$sessOk = $probe($sp);
+$sessDetail = "$sp — " . ($sessOk ? 'beschreibbar (Datei-Test bestanden)' : 'nicht erreichbar/beschreibbar (z. B. open_basedir)');
 if (!$sessOk) {
-    $ok = @session_start();
-    if ($ok) {
+    // die App fällt automatisch auf das System-Tempverzeichnis zurück — das auch testen:
+    $tmp = sys_get_temp_dir();
+    if ($tmp !== '' && $tmp !== $sp && $probe($tmp)) {
+        $sessOk = true;
+        $sessDetail .= "; Fallback $tmp funktioniert (App wechselt automatisch dorthin)";
+    } elseif (@session_start()) {
         $_SESSION['smf_check'] = 1;
         session_write_close();
         $sessOk = true;

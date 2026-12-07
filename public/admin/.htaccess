@@ -1,2 +1,6 @@
+# php_flag ist nur verfügbar, wenn Apache mit mod_php läuft (nicht unter php-fpm/FastCGI —
+# dort verursacht die Zeile einen 500). Deshalb in IfModule kapseln.
 Options -Indexes
+<IfModule mod_php.c>
 php_flag display_errors off
+</IfModule>

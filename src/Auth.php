@@ -14,17 +14,28 @@ final class Auth
         $name = smf_config()['session_name'] ?? 'SMFADMIN';
         $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
         // Session-Save-Path auf echte Schreibbarkeit prüfen (is_writable täuscht bei
-        // 1733-Verzeichnissen); bei Problemen auf das System-Tempverzeichnis ausweichen.
+        // 1733-Verzeichnissen; open_basedir kann den Pfad ganz blockieren — z. B. Plesk).
+        // @ unterdrückt die open_basedir-Warnung im Error-Log. tempnam() würde heimlich
+        // auf /tmp ausweichen, deshalb direkt fopen. Bei Problemen Fallback auf das
+        // System-Tempverzeichnis (bei Plesk meist /tmp, das in open_basedir erlaubt ist).
         $sp = session_save_path() ?: sys_get_temp_dir();
-        if ($sp !== '' && is_dir($sp)) {
-            // tempnam() würde heimlich auf /tmp ausweichen — direkt fopen testen:
-            $probeFile = $sp . '/.smf_probe_' . bin2hex(random_bytes(4));
-            $fh = @fopen($probeFile, 'w');
+        $probe = static function (string $dir): bool {
+            if ($dir === '' || !@is_dir($dir)) {
+                return false;
+            }
+            $f = $dir . '/.smf_probe_' . bin2hex(random_bytes(4));
+            $fh = @fopen($f, 'w');
             if ($fh === false) {
-                ini_set('session.save_path', sys_get_temp_dir());
-            } else {
-                fclose($fh);
-                @unlink($probeFile);
+                return false;
+            }
+            fclose($fh);
+            @unlink($f);
+            return true;
+        };
+        if (!$probe($sp)) {
+            $tmp = sys_get_temp_dir();
+            if ($tmp !== '' && $tmp !== $sp && $probe($tmp)) {
+                ini_set('session.save_path', $tmp);
             }
         }
         session_set_cookie_params([
