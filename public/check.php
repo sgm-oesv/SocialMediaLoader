@@ -74,15 +74,63 @@ if (!is_file($configFile)) {
         } catch (Throwable $e) {
             $add('fail', 'Datenbank-Verbindung', 'FEHLER: ' . $e->getMessage() . ' — Zugangsdaten/DB in config.php prüfen');
         }
+        // --- 5b. Schema vorhanden? (install.php legt es an) ---------------------
+        if (isset($pdo) && $pdo instanceof PDO) {
+            $missing = [];
+            foreach (['users', 'settings', 'feeds', 'items', 'widgets', 'login_throttle'] as $t) {
+                if ($driver === 'sqlite') {
+                    $q = $pdo->prepare("SELECT name FROM sqlite_master WHERE type='table' AND name = ?");
+                    $q->execute([$t]);
+                    $exists = (bool)$q->fetch();
+                } else {
+                    $q = $pdo->prepare('SHOW TABLES LIKE ?');
+                    $q->execute([$t]);
+                    $exists = (bool)$q->fetch();
+                }
+                if (!$exists) {
+                    $missing[] = $t;
+                }
+            }
+            $add($missing === [] ? 'ok' : 'warn', 'Datenbankschema',
+                $missing === [] ? 'alle Tabellen vorhanden' : 'fehlt: ' . implode(', ', $missing) . ' — /install.php aufrufen (legt Schema + Admin-Konto an, Datei danach löschen)');
+        }
+        $add(($cfg['base_url'] ?? '') !== '' ? 'ok' : 'warn', 'base_url in config.php', ($cfg['base_url'] ?? '') !== '' ? (string)$cfg['base_url'] : 'leer — Embed-Snippets im Admin zeigen falsche URL');
+        $ck = (string)($cfg['cron_key'] ?? '');
+        $add($ck !== '' && !str_starts_with($ck, 'bitte-aendern') ? 'ok' : 'warn', 'cron_key in config.php', $ck !== '' && !str_starts_with($ck, 'bitte-aendern') ? 'gesetzt' : 'leer/Beispielwert — Cron-Endpunkt wäre ungeschützt bzw. nicht konfiguriert');
     }
 }
 
 // --- 6. Schreibrechte ---------------------------------------------------------
 $add(is_writable($ROOT) ? 'ok' : 'warn', 'Repo-Root beschreibbar', is_writable($ROOT) ? 'ja (config.php kann angelegt werden)' : 'nein — config.php manuell per SFTP anlegen');
 
-// --- 7. Session ---------------------------------------------------------------
+// --- 7. Session (echter Test statt is_writable: Debian nutzt 1733 root:root,
+//     da meldet is_writable() false, obwohl PHP schreiben darf) -----------------
 $sp = session_save_path() ?: sys_get_temp_dir();
-$add(is_writable($sp) ? 'ok' : 'fail', 'Session-Speicher', "$sp — " . (is_writable($sp) ? 'beschreibbar' : 'NICHT beschreibbar (Login geht nicht)'));
+$sessOk = false;
+$sessDetail = "$sp";
+if (is_dir($sp)) {
+    // tempnam() würde bei fehlendem Schreibrecht heimlich auf /tmp ausweichen —
+    // deshalb direkt fopen (fällt nicht zurück):
+    $probeFile = $sp . '/.smf_probe_' . bin2hex(random_bytes(4));
+    $fh = @fopen($probeFile, 'w');
+    if ($fh !== false) {
+        fclose($fh);
+        @unlink($probeFile);
+        $sessOk = true;
+        $sessDetail .= ' — beschreibbar (Datei-Test bestanden)';
+    }
+}
+if (!$sessOk) {
+    $ok = @session_start();
+    if ($ok) {
+        $_SESSION['smf_check'] = 1;
+        session_write_close();
+        $sessOk = true;
+        $sessDetail .= ' — Session-Test bestanden';
+    }
+}
+$add($sessOk ? 'ok' : 'fail', 'Session-Speicher', $sessDetail
+    . ($sessOk ? '' : ' — NICHT beschreibbar (Login geht nicht). Fix: sudo chgrp www-data /var/lib/php/sessions && sudo chmod 1733 /var/lib/php/sessions ODER session.save_path in .user.ini auf ein beschreibbares Verzeichnis setzen'));
 
 // --- 8. Ausgehende HTTPS-Verbindung (Feed-Abruf) ------------------------------
 $ch = curl_init('https://www.youtube.com/');
@@ -94,6 +142,8 @@ $err = curl_error($ch);
 $add($code > 0 ? 'ok' : 'warn', 'Ausgehende HTTPS-Verbindung', $code > 0 ? "ok (HTTP $code von youtube.com) — Feeds abrufbar" : "FEHLER: $err — Firewall/Proxy? Feeds wären nicht erreichbar");
 
 // --- 9. PHP-Einstellungen -----------------------------------------------------
+$ob = (string)ini_get('open_basedir');
+$add($ob === '' ? 'ok' : 'warn', 'open_basedir', $ob === '' ? 'nicht gesetzt' : "gesetzt: $ob — Session-Pfad und DB-Socket müssen innerhalb liegen");
 $add(ini_get('display_errors') ? 'warn' : 'ok', 'display_errors', ini_get('display_errors') ? 'AN — in Produktion ausschalten!' : 'aus');
 $ml = ini_get('memory_limit');
 $mlBytes = (int)$ml * (str_ends_with($ml, 'G') ? 1024 ** 3 : (str_ends_with($ml, 'M') ? 1024 ** 2 : 1));

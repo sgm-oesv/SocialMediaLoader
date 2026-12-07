@@ -13,6 +13,20 @@ final class Auth
         }
         $name = smf_config()['session_name'] ?? 'SMFADMIN';
         $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        // Session-Save-Path auf echte Schreibbarkeit prüfen (is_writable täuscht bei
+        // 1733-Verzeichnissen); bei Problemen auf das System-Tempverzeichnis ausweichen.
+        $sp = session_save_path() ?: sys_get_temp_dir();
+        if ($sp !== '' && is_dir($sp)) {
+            // tempnam() würde heimlich auf /tmp ausweichen — direkt fopen testen:
+            $probeFile = $sp . '/.smf_probe_' . bin2hex(random_bytes(4));
+            $fh = @fopen($probeFile, 'w');
+            if ($fh === false) {
+                ini_set('session.save_path', sys_get_temp_dir());
+            } else {
+                fclose($fh);
+                @unlink($probeFile);
+            }
+        }
         session_set_cookie_params([
             'lifetime' => 0,
             'path'     => '/',
