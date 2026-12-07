@@ -146,6 +146,7 @@
 
         if (window.SMF) {
             SMF.bindLightbox(box);
+            SMF.bindImageLinks(box); // Bild -> externer Beitrag in neuem Fenster
             if (layout === 'grid') {
                 // erste Karte pro Spalte um 20/40/60/80 px versetzen (keine glatte Oberkante)
                 requestAnimationFrame(function () { window.SMF && SMF.staggerColumns(box); });

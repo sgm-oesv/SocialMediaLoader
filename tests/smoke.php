@@ -229,6 +229,9 @@ try {
     check('widget.js: "mehr >>" inline statt "Mehr anzeigen"', str_contains($b, 'mehr >>') && !str_contains($b, 'Mehr anzeigen'));
     check('widget.js: Lightbox am Button gebunden', str_contains($b, 'bindLightbox'));
     check('widget.js: Headline smf-title + Link target _blank', str_contains($b, 'smf-title') && str_contains($b, "a.target = '_blank'"));
+    check('widget.js: bindImageLinks (window.open-Fallback fürs Bild)', str_contains($b, 'bindImageLinks'));
+    check('widget-extra.js: window.open _blank fürs Bild', str_contains($bExtra ?? '', 'window.open') || str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), "window.open(href, '_blank'"));
+    check('public/.htaccess: no-cache für js/css', str_contains((string)@file_get_contents("$root/public/.htaccess"), 'no-cache'));
     check('widget.js: setzt --accent aus button_color', str_contains($b, "setProperty('--accent'"));
     [$s, $bCss] = http('GET', "$app/assets/widget.css");
     check('widget.css: Masonry-Spalten (column-width) statt gestretchtem Grid', str_contains($bCss, 'column-width:240px'));

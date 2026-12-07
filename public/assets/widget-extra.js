@@ -140,8 +140,23 @@ window.SMF = window.SMF || {};
         });
     }
 
+    // Bild-Links garantiert in neuem Fenster öffnen (Fallback zusätzlich zu target="_blank",
+    // falls z. B. ein iframe-sandbox-Attribut target=_blank blockiert)
+    function bindImageLinks(root) {
+        Array.prototype.forEach.call(root.querySelectorAll('a.smf-img'), function (a) {
+            a.addEventListener('click', function (e) {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                var href = a.getAttribute('href') || '';
+                if (!/^https?:\/\//i.test(href)) return;
+                e.preventDefault();
+                window.open(href, '_blank', 'noopener');
+            });
+        });
+    }
+
     window.SMF.staggerColumns = staggerColumns;
     window.SMF.staggerRow = staggerRow;
     window.SMF.openLightbox = openLightbox;
     window.SMF.bindLightbox = bindLightbox;
+    window.SMF.bindImageLinks = bindImageLinks;
 })();

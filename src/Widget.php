@@ -51,7 +51,7 @@ final class Widget
             . '<footer class="smf-foot"><a href="https://github.com/sgm-oesv/SocialMediaLoader" target="_blank" rel="noopener noreferrer">SocialMediaLoader</a></footer>'
             . '</div>'
             . '<script src="assets/widget-extra.js"></script>'
-            . '<script>if(window.SMF){SMF.bindLightbox(document);var w=document.querySelector(".smf-widget");'
+            . '<script>if(window.SMF){SMF.bindLightbox(document);SMF.bindImageLinks(document);var w=document.querySelector(".smf-widget");'
             . 'if(document.querySelector(".smf-layout-grid")){requestAnimationFrame(function(){SMF.staggerColumns(w)});window.addEventListener("load",function(){SMF.staggerColumns(w)});}'
             . 'if(document.querySelector(".smf-layout-carousel")){SMF.staggerRow(w);}'
             . 'Array.prototype.forEach.call(document.querySelectorAll(".smf-more"),function(b){b.addEventListener("click",function(){b.parentNode.textContent=b.getAttribute("data-full")||"";});});}'
