@@ -51,17 +51,25 @@ final class YouTube implements Fetcher
         foreach ($sx->entry as $e) {
             $yt = $e->children('http://www.youtube.com/xml/schemas/2015');
             $media = $e->children('http://search.yahoo.com/mrss/');
+            // YouTube packt description/thumbnail in <media:group> — beides unterstützen:
+            $group = $media->group ?? null;
+            $desc = trim((string)($group && isset($group->description) ? $group->description : ($media->description ?? '')));
+            $thumbs = ($group && isset($group->thumbnail)) ? $group->thumbnail : $media->thumbnail;
             $videoId = trim((string)$yt->videoId);
             $thumb = '';
-            foreach ($media->thumbnail as $t) {
-                $thumb = (string)$t['url']; // letzte (größte) gewinnt
+            foreach ($thumbs as $t) {
+                // Attributzugriff auf namespaced Elemente nur via attributes() (nicht $t['url'])
+                $u = (string)($t->attributes()['url'] ?? '');
+                if ($u !== '') {
+                    $thumb = $u; // letzte (größte) gewinnt
+                }
             }
             $items[] = [
                 'external_id'   => $videoId !== '' ? $videoId : (string)$e->id,
                 'author_name'   => (string)$e->author->name,
                 'author_handle' => str_starts_with($identifier, '@') ? $identifier : '@' . $identifier,
                 'author_avatar' => '',
-                'content'       => trim((string)$e->title) . "\n\n" . trim((string)($media->description ?? '')),
+                'content'       => trim((string)$e->title) . "\n\n" . $desc,
                 'permalink'     => (string)$e->link['href'],
                 'image_url'     => $thumb,
                 'published_at'  => Util::toMysql((string)$e->published),

@@ -83,7 +83,7 @@ final class Widget
                     . '<img src="' . Util::e($it['image_url']) . '" alt="" loading="lazy"></a>';
             }
             $out .= '<footer class="smf-item-foot">'
-                . '<a class="smf-link" href="' . Util::e($link) . '" target="_blank" rel="noopener noreferrer">Ansehen ↗</a>'
+                . '<a class="smf-btn" href="' . Util::e($link) . '" target="_blank" rel="noopener noreferrer">Beitrag ansehen</a>'
                 . ($showLikes && $it['likes'] > 0 ? ' <span class="smf-likes">♥ ' . (int)$it['likes'] . '</span>' : '')
                 . '</footer></article>';
         }

@@ -38,16 +38,23 @@ final class Vimeo implements Fetcher
         $items = [];
         foreach ($sx->channel->item as $it) {
             $media = $it->children('http://search.yahoo.com/mrss/');
+            // Vimeo nutzt teils <media:group> — beides unterstützen:
+            $group = $media->group ?? null;
+            $desc = trim((string)($group && isset($group->description) ? $group->description : ($media->description ?? '')));
+            $thumbs = ($group && isset($group->thumbnail)) ? $group->thumbnail : $media->thumbnail;
             $thumb = '';
-            foreach ($media->thumbnail as $t) {
-                $thumb = (string)$t['url'];
+            foreach ($thumbs as $t) {
+                $u = (string)($t->attributes()['url'] ?? ''); // attributes() statt $t['url'] (Namespace!)
+                if ($u !== '') {
+                    $thumb = $u;
+                }
             }
             $items[] = [
                 'external_id'   => (string)$it->guid,
                 'author_name'   => (string)$it->children('http://purl.org/dc/elements/1.1/')->creator,
                 'author_handle' => 'vimeo.com',
                 'author_avatar' => '',
-                'content'       => trim((string)$it->title) . "\n\n" . trim((string)($media->description ?? '')),
+                'content'       => trim((string)$it->title) . "\n\n" . $desc,
                 'permalink'     => (string)$it->link,
                 'image_url'     => $thumb,
                 'published_at'  => Util::toMysql((string)$it->pubDate),

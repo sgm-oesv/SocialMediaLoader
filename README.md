@@ -67,13 +67,14 @@ tests/             ← Fixtures + Smoke-Test (php tests/smoke.php)
 <iframe src="https://feed.example.com/embed.php?token=DEIN_TOKEN" width="100%" height="600" style="border:0" loading="lazy"></iframe>
 ```
 
-**JavaScript** (live im Seitenlayout, XSS-sicher gerendert):
+**JavaScript** (live im Seitenlayout, XSS-sicher gerendert; lädt sein Stylesheet `assets/widget.css` automatisch nach — kein extra `<link>` nötig):
 ```html
 <div id="smf-feed"></div>
 <script src="https://feed.example.com/widget.js?token=DEIN_TOKEN"
         data-target="#smf-feed" data-layout="grid" data-theme="light" async></script>
 ```
-`data-layout`: `list` | `grid` | `carousel` · `data-theme`: `light` | `dark` · optional `data-limit="1..50"`.
+Karten mit Avatar, Netzwerk-Badge, Zeitstempel, Beschreibungstext (ab 280 Zeichen einklappbar mit „Mehr anzeigen“), Bild (16:9) und Button „Beitrag ansehen“.
+`data-layout`: `list` | `grid` | `carousel` · `data-theme`: `light` | `dark` · optional `data-limit="1..50"`. Bilder werden mit `referrerpolicy="no-referrer"` geladen (umgeht Hotlink-Schutz von Facebook/Instagram).
 
 **JSON/JSONP** direkt: `feed.php?token=DEIN_TOKEN` bzw. `&callback=meineFunktion`.
 
