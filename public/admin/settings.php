@@ -18,6 +18,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (trim((string)($_POST['cron_key'] ?? '')) !== '') {
         Settings::set('cron_key', trim((string)$_POST['cron_key']));
     }
+    // Button-Farbe: nur valides Hex speichern, sonst Default (#00aada)
+    $bc = strtolower(trim((string)($_POST['button_color'] ?? '')));
+    if (preg_match('/^#[0-9a-f]{6}$/', $bc)) {
+        Settings::set('button_color', $bc);
+    }
     // Netzwerk-Zugangsdaten: leere Felder behalten den bisherigen Wert.
     foreach (FeedService::networks() as $n) {
         $cfg = FeedService::networkConfig($n);
@@ -57,6 +62,9 @@ $labels = FeedService::networkLabels();
     <input id="base_url" type="text" name="base_url" placeholder="https://feed.example.com" value="<?= Util::e($baseUrl) ?>">
     <label for="cron_key">Cron-Key (leer lassen = unverändert: <?= Util::e(masked($cronKey)) ?>)</label>
     <input id="cron_key" type="password" name="cron_key" placeholder="unverändert" autocomplete="off">
+    <label for="button_color">Button-Farbe (Default <code>#00aada</code>) — gilt für „Beitrag ansehen“-Buttons und Links im Widget</label>
+    <input id="button_color" type="color" name="button_color" value="<?= Util::e(Settings::buttonColor()) ?>">
+    <span class="muted"><?= Util::e(Settings::buttonColor()) ?></span>
     <button type="submit">Speichern</button>
 </form>
 </div>

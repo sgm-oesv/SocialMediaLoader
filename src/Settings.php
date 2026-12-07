@@ -45,4 +45,11 @@ final class Settings
     {
         return (string)self::get('cron_key', smf_config()['cron_key'] ?? '');
     }
+
+    /** Button-/Akzentfarbe als validiertes Hex (#rrggbb), Default #00aada. */
+    public static function buttonColor(): string
+    {
+        $c = strtolower((string)self::get('button_color', smf_config()['button_color'] ?? '#00aada'));
+        return preg_match('/^#[0-9a-f]{6}$/', $c) ? $c : '#00aada';
+    }
 }

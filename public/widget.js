@@ -40,7 +40,7 @@
     }
 
     var NET_LABEL = { youtube: 'YouTube', vimeo: 'Vimeo', twitter: 'X/Twitter', facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn' };
-    var MAX_TEXT = 280; // Beschreibungstext ab dieser Länge einklappen ("Mehr anzeigen")
+    var MAX_TEXT = 140; // Beschreibungstext ab dieser Länge einklappen ("Mehr anzeigen") — kompakt (~50 %)
 
     function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
     function el(tag, cls, text) {
@@ -65,28 +65,32 @@
             art.style.marginTop = (Math.abs(it.id || 0) % 25) + 'px';
         }
 
-        var head = el('header', 'smf-item-head');
-        if (it.author_avatar) {
-            var av = el('img', 'smf-avatar');
-            av.src = safeUrl(it.author_avatar);
-            av.alt = '';
-            av.loading = 'lazy';
-            av.referrerPolicy = 'no-referrer';
-            head.appendChild(av);
+        // 1) Bild zuerst, randvoll bis zur Oberkante der Karte (full-bleed via CSS)
+        if (it.image_url) {
+            var ia = link(it.permalink, 'smf-img');
+            var im = el('img');
+            im.src = safeUrl(it.image_url);
+            im.alt = it.author_name || '';
+            im.loading = 'lazy';
+            im.referrerPolicy = 'no-referrer'; // umgeht Hotlink-Schutz (z. B. Facebook/Instagram)
+            ia.appendChild(im);
+            art.appendChild(ia);
         }
+
+        // 2) Quelle-Label (Netzwerk-Badge) — darüber steht nichts mehr außer ggf. dem Bild
+        var head = el('header', 'smf-item-head');
         var meta = el('div', 'smf-meta');
-        meta.appendChild(link(it.permalink, 'smf-author', it.author_name || it.feed_label || ''));
-        if (it.author_handle) meta.appendChild(el('span', 'smf-handle', it.author_handle));
         meta.appendChild(el('span', 'smf-badge', NET_LABEL[it.network] || it.network));
         meta.appendChild(el('time', 'smf-time', it.time_ago || ''));
         head.appendChild(meta);
         art.appendChild(head);
 
+        // 3) Beschreibungstext, kompakt (~50 %)
         if (it.content) {
             if (it.content.length > MAX_TEXT) {
                 var cut = it.content.slice(0, MAX_TEXT);
                 var sp = cut.lastIndexOf(' ');
-                if (sp > 120) cut = cut.slice(0, sp); // nicht mitten im Wort abschneiden
+                if (sp > 60) cut = cut.slice(0, sp); // nicht mitten im Wort abschneiden
                 var c = el('div', 'smf-content', cut + ' …');
                 var more = el('button', 'smf-more', 'Mehr anzeigen');
                 more.type = 'button';
@@ -101,17 +105,6 @@
             }
         }
 
-        if (it.image_url) {
-            var ia = link(it.permalink, 'smf-img');
-            var im = el('img');
-            im.src = safeUrl(it.image_url);
-            im.alt = it.author_name || '';
-            im.loading = 'lazy';
-            im.referrerPolicy = 'no-referrer'; // umgeht Hotlink-Schutz (z. B. Facebook/Instagram)
-            ia.appendChild(im);
-            art.appendChild(ia);
-        }
-
         var foot = el('footer', 'smf-item-foot');
         foot.appendChild(link(it.permalink, 'smf-btn', 'Beitrag ansehen'));
         if (it.likes > 0) foot.appendChild(el('span', 'smf-likes', '♥ ' + it.likes));
@@ -124,6 +117,9 @@
         if (!box) return;
         box.className = 'smf-widget smf-layout-' + layout + ' smf-theme-' + theme;
         box.textContent = '';
+        // Button-Farbe aus den Settings (validiertes Hex) als Akzent setzen
+        var bc = data.widget && data.widget.button_color;
+        if (bc && /^#[0-9a-fA-F]{6}$/.test(bc)) box.style.setProperty('--accent', bc);
         // Widget-Name wird nicht mehr über den Beiträgen ausgegeben
         var wrap = el('div', 'smf-items');
         (data.items || []).forEach(function (it) { wrap.appendChild(renderItem(it)); });

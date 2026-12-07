@@ -164,6 +164,19 @@ try {
     $all = json_encode($data);
     check('JSON enthält YouTube-Fixture', str_contains($all, 'Smoke Test Video'));
     check('JSON enthält Likes (FB 42)', str_contains($all, '"likes":42'));
+    check('feed.php: button_color Default #00aada', ($data['widget']['button_color'] ?? '') === '#00aada');
+
+    // Button-Farbe über Settings ändern + invalid verwerfen
+    [$s, $b] = http('GET', "$app/admin/settings.php", null, $jar);
+    $csrf2 = csrfFrom($b);
+    http('POST', "$app/admin/settings.php", ['csrf' => $csrf2, 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => '', 'button_color' => '#ff0000'], $jar);
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $d2 = json_decode($b, true);
+    check('settings: #ff0000 gespeichert und im feed.php-Payload', ($d2['widget']['button_color'] ?? '') === '#ff0000');
+    http('POST', "$app/admin/settings.php", ['csrf' => $csrf2, 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => '', 'button_color' => 'evil<script>'], $jar);
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $d3 = json_decode($b, true);
+    check('settings: ungültige Farbe wird verworfen', ($d3['widget']['button_color'] ?? '') === '#ff0000');
 
     [$s, $b] = http('GET', "$app/feed.php?token=$token&callback=smfCb");
     check('feed.php JSONP', $s === 200 && str_starts_with($b, 'smfCb('));
@@ -178,6 +191,8 @@ try {
     check('embed.php: Button + Bild-Tag gerendert', str_contains($b, 'smf-btn') && str_contains($b, '<img') && str_contains($b, 'ytimg.com'));
     check('embed.php: kein Widget-Name oben (kein smf-head)', !str_contains($b, 'smf-head'));
     check('embed.php: versetzte Kacheln (margin-top im grid)', str_contains($b, 'margin-top:'));
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    check('embed.php: Button-Farbe als --accent-Override (#ff0000)', str_contains($b, '--accent:#ff0000'));
 
     [$s, $b, $h] = http('GET', "$app/widget.js");
     check('widget.js wird als JS ausgeliefert', $s === 200 && str_contains($b, 'smf_cb_'));
@@ -185,6 +200,9 @@ try {
     check('widget.js rendert Bilder + Button', str_contains($b, 'smf-img') && str_contains($b, 'smf-btn'));
     check('widget.js: kein Widget-Name-Header mehr', !str_contains($b, 'smf-head'));
     check('widget.js: versetzte Kacheln (marginTop)', str_contains($b, 'marginTop'));
+    check('widget.js: setzt --accent aus button_color', str_contains($b, "setProperty('--accent'"));
+    [$s, $bCss] = http('GET', "$app/assets/widget.css");
+    check('widget.css: Masonry-Spalten (column-width) statt gestretchtem Grid', str_contains($bCss, 'column-width:240px'));
     $ytItem = null;
     foreach (($data['items'] ?? []) as $it) {
         if ($it['network'] === 'youtube') { $ytItem = $it; break; }

@@ -29,6 +29,9 @@ return [
     // Schlüssel für den Cron-Endpunkt public/cron.php?key=... (Web) bzw. `php public/cron.php` (CLI).
     'cron_key' => 'bitte-aendern-' . bin2hex(random_bytes(8)),
 
+    // Button-/Akzentfarbe der Widgets (Default). Im Admin unter Einstellungen änderbar.
+    'button_color' => '#00aada',
+
     // Netzwerk-Konfiguration. Leere Felder hier lassen sich im Admin nachtragen.
     'networks' => [
         // YouTube: RSS braucht keinen Key (Channel-ID UC... oder Legacy-User).
