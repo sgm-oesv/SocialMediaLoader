@@ -209,6 +209,7 @@ try {
     [$s, $bCss] = http('GET', "$app/assets/widget.css");
     check('widget.css: Masonry-Spalten (column-width) statt gestretchtem Grid', str_contains($bCss, 'column-width:240px'));
     check('widget.css: Lightbox-Styles + Abstand über Quelle/Datum', str_contains($bCss, '.smf-lb') && str_contains($bCss, 'margin-top:.4rem'));
+    check('widget.css: Headline bold + Abstand darunter halbiert', (bool)preg_match('/\.smf-item-head\{[^}]*font-weight:700[^}]*margin-bottom:\.225rem/', $bCss));
     [$s, $bExtra] = http('GET', "$app/assets/widget-extra.js");
     check('widget-extra.js: Stagger-Offsets 20/40/60/80 + Lightbox', $s === 200 && str_contains($bExtra, '[20, 40, 60, 80]') && str_contains($bExtra, 'openLightbox'));
     $ytItem = null;
