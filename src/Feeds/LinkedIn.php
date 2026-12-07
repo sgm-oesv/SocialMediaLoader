@@ -29,8 +29,18 @@ final class LinkedIn implements Fetcher
         $urn = str_starts_with($identifier, 'urn:') ? $identifier : 'urn:li:organization:' . $identifier;
         $orgId = str_starts_with($identifier, 'urn:') ? substr($identifier, strrpos($identifier, ':') + 1) : $identifier;
 
-        $org = Http::getJson("$api/organizations/" . rawurlencode($orgId) . '?projection=(id,localizedName)', $headers);
-        $orgName = (string)($org['localizedName'] ?? $orgId);
+        // Anzeigename der Organisation nur best-effort: ohne zusätzliches Produkt-Recht
+        // antwortet LinkedIn hier mit 403 ACCESS_DENIED (organizations.GET.NO_VERSION) —
+        // dann Fallback auf die ID, der Feed selbst (/ugcPosts) braucht nur r_organization_social.
+        $orgName = 'LinkedIn ' . $orgId;
+        try {
+            $org = Http::getJson("$api/organizations/" . rawurlencode($orgId) . '?projection=(id,localizedName)', $headers);
+            if (!empty($org['localizedName'])) {
+                $orgName = (string)$org['localizedName'];
+            }
+        } catch (\Throwable $e) {
+            // ignorieren — Name ist optional
+        }
 
         $url = "$api/ugcPosts?q=authors&authors=" . rawurlencode($urn) . '&count=25';
         $data = Http::getJson($url, $headers);

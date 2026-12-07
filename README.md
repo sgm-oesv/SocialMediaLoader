@@ -58,7 +58,7 @@ tests/             ← Fixtures + Smoke-Test (php tests/smoke.php)
 | X/Twitter | `@benutzername` oder numerische User-ID | Bearer Token (Developer Portal, API v2) |
 | Facebook | Seiten-ID/-Name | langlebiger Page Access Token (Graph API) |
 | Instagram | numerische IG-Account-ID (Business/Creator) | Access Token mit `instagram_basic` |
-| LinkedIn | Organisations-ID | OAuth2-Token mit `r_organization_social` |
+| LinkedIn | Organisations-ID | OAuth2-Token mit `r_organization_social` (Produkt „Share on LinkedIn“). Der optionale Aufruf `/organizations/{id}` für den Anzeigenamen darf 403 liefern (`ACCESS_DENIED organizations.GET.NO_VERSION`) — dann wird die ID als Name verwendet, der Feed (`/ugcPosts`) funktioniert trotzdem. 403 *bei* `/ugcPosts` heißt: Produkt „Share on LinkedIn“ noch nicht freigeschaltet oder du bist nicht Admin der Seite. |
 
 ## Embed auf einer anderen Webseite
 

@@ -146,6 +146,11 @@ try {
     $errs = SMF\Db::pdo()->query('SELECT network, last_error FROM feeds WHERE last_error IS NOT NULL')->fetchAll();
     check('keine Feed-Fehler: ' . json_encode($errs), $errs === []);
 
+    // LinkedIn-Fallback: /organizations liefert 403 ACCESS_DENIED -> ugcPosts trotzdem laden, Name = Fallback
+    $liItems = (new SMF\Feeds\LinkedIn())->fetch('42', ['api' => "http://127.0.0.1:$fixturePort/li403", 'access_token' => 'TEST']);
+    check('LinkedIn: 403 bei /organizations wird toleriert, ugcPosts geladen, Fallback-Name',
+        count($liItems) >= 1 && str_contains((string)$liItems[0]['author_name'], 'LinkedIn 42'));
+
     // Widget anlegen
     [$s, $b] = http('GET', "$app/admin/widgets.php", null, $jar);
     $csrf = csrfFrom($b);
