@@ -92,21 +92,27 @@
         head.appendChild(meta);
         art.appendChild(head);
 
-        // 3) Text kompakt; "mehr >>" inline direkt im Anschluss
-        if (it.content) {
-            if (it.content.length > MAX_TEXT) {
-                var cut = it.content.slice(0, MAX_TEXT);
+        // 3) Headline (erste Textzeile, max 120 Zeichen) fett, dann Text kompakt; "mehr >>" inline
+        var text = it.content || '';
+        var nl = text.indexOf('\n');
+        if (nl > 0 && nl <= 120) {
+            art.appendChild(el('div', 'smf-title', text.slice(0, nl)));
+            text = text.slice(nl + 1).replace(/^\s+/, '');
+        }
+        if (text) {
+            if (text.length > MAX_TEXT) {
+                var cut = text.slice(0, MAX_TEXT);
                 var sp = cut.lastIndexOf(' ');
                 if (sp > 60) cut = cut.slice(0, sp); // nicht mitten im Wort abschneiden
                 var c = el('div', 'smf-content');
                 c.appendChild(document.createTextNode(cut + ' … '));
                 var more = el('button', 'smf-more', 'mehr >>');
                 more.type = 'button';
-                more.addEventListener('click', function () { c.textContent = it.content; });
+                more.addEventListener('click', function () { c.textContent = text; });
                 c.appendChild(more);
                 art.appendChild(c);
             } else {
-                art.appendChild(el('div', 'smf-content', it.content));
+                art.appendChild(el('div', 'smf-content', text));
             }
         }
 

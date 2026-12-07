@@ -95,13 +95,19 @@ final class Widget
                 . ($showNet ? '<span class="smf-badge">' . Util::e($labels[$it['network']] ?? $it['network']) . '</span>' : '')
                 . '<time class="smf-time" datetime="' . Util::e($it['published_at']) . '">' . Util::e($it['time_ago']) . '</time>'
                 . '</div></header>';
-            // 3) Text kompakt (~50 %); "mehr >>" inline direkt im Anschluss
-            if ($it['content'] !== '') {
-                if (mb_strlen($it['content']) > 300) {
-                    $out .= '<div class="smf-content">' . nl2br(Util::e(Util::truncate($it['content'], 300)))
-                        . '… <button type="button" class="smf-more" data-full="' . Util::e($it['content']) . '">mehr &gt;&gt;</button></div>';
+            // 3) Headline (erste Textzeile bis 120 Zeichen) fett, dann Text kompakt (~50 %); "mehr >>" inline
+            $content = (string)$it['content'];
+            $nl = strpos($content, "\n");
+            if ($nl !== false && $nl > 0 && $nl <= 120) {
+                $out .= '<div class="smf-title">' . Util::e(substr($content, 0, (int)$nl)) . '</div>';
+                $content = ltrim(substr($content, $nl + 1), "\n");
+            }
+            if ($content !== '') {
+                if (mb_strlen($content) > 300) {
+                    $out .= '<div class="smf-content">' . nl2br(Util::e(Util::truncate($content, 300)))
+                        . '… <button type="button" class="smf-more" data-full="' . Util::e($content) . '">mehr &gt;&gt;</button></div>';
                 } else {
-                    $out .= '<div class="smf-content">' . nl2br(Util::e($it['content'])) . '</div>';
+                    $out .= '<div class="smf-content">' . nl2br(Util::e($content)) . '</div>';
                 }
             }
             $video = self::videoEmbed((string)$it['network'], (string)$it['permalink']);

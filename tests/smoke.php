@@ -211,6 +211,8 @@ try {
     check('embed.php: "mehr >>" inline', str_contains($b, 'mehr &gt;&gt;'));
     check('embed.php: Lightbox-Daten am Button (YouTube data-video)', str_contains($b, 'data-video="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"'));
     check('embed.php: CSP erlaubt Video-Frames', str_contains($b, 'frame-src'));
+    check('embed.php: Headline fett (smf-title mit YouTube-Titel)', (bool)preg_match('/<div class="smf-title">Smoke Test Video Eins<\/div>/', $b));
+    check('embed.php: Bild-Link öffnet extern in neuem Fenster', (bool)preg_match('/<a class="smf-img" href="[^"]+" target="_blank" rel="noopener noreferrer">/', $b));
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
     check('embed.php: Button-Farbe als --accent-Override (#ff0000)', str_contains($b, '--accent:#ff0000'));
 
@@ -222,10 +224,12 @@ try {
     check('widget.js: Spalten-Stagger 20/40/60/80 (widget-extra.js)', str_contains($b, 'widget-extra.js') && str_contains($b, 'staggerColumns'));
     check('widget.js: "mehr >>" inline statt "Mehr anzeigen"', str_contains($b, 'mehr >>') && !str_contains($b, 'Mehr anzeigen'));
     check('widget.js: Lightbox am Button gebunden', str_contains($b, 'bindLightbox'));
+    check('widget.js: Headline smf-title + Link target _blank', str_contains($b, 'smf-title') && str_contains($b, "a.target = '_blank'"));
     check('widget.js: setzt --accent aus button_color', str_contains($b, "setProperty('--accent'"));
     [$s, $bCss] = http('GET', "$app/assets/widget.css");
     check('widget.css: Masonry-Spalten (column-width) statt gestretchtem Grid', str_contains($bCss, 'column-width:240px'));
     check('widget.css: Lightbox-Styles + Abstand über Quelle/Datum', str_contains($bCss, '.smf-lb') && str_contains($bCss, 'margin-top:.4rem'));
+    check('widget.css: smf-title fett', str_contains($bCss, '.smf-title{font-weight:700'));
     $headRule = preg_match('/\.smf-item-head\{[^}]*\}/', $bCss, $mm) ? $mm[0] : '';
     check('widget.css: Headline bold + Abstand darunter halbiert', str_contains($headRule, 'margin-bottom:.225rem') && str_contains($headRule, 'font-weight:700'));
     [$s, $bExtra] = http('GET', "$app/assets/widget-extra.js");

@@ -76,11 +76,17 @@ window.SMF = window.SMF || {};
             f.allowFullscreen = true;
             card.appendChild(f);
         } else if (d.image) {
+            // Lightbox-Bild ist Link auf den externen Beitrag (neues Fenster)
+            var iw = el('a');
+            iw.href = /^https?:\/\//i.test(d.permalink || '') ? d.permalink : '#';
+            iw.target = '_blank';
+            iw.rel = 'noopener noreferrer';
             var im = el('img');
             im.src = d.image;
             im.alt = d.author || '';
             im.referrerPolicy = 'no-referrer';
-            card.appendChild(im);
+            iw.appendChild(im);
+            card.appendChild(iw);
         }
 
         var meta = el('div', 'smf-meta');
@@ -88,7 +94,15 @@ window.SMF = window.SMF || {};
         meta.appendChild(el('time', 'smf-time', d.time || ''));
         card.appendChild(meta);
 
-        if (d.text) card.appendChild(el('div', 'smf-lb-text', d.text));
+        if (d.text) {
+            // Headline (erste Zeile, max 120 Zeichen) in der Lightbox fett
+            var t = d.text, n = t.indexOf('\n');
+            if (n > 0 && n <= 120) {
+                card.appendChild(el('div', 'smf-title', t.slice(0, n)));
+                t = t.slice(n + 1).replace(/^\s+/, '');
+            }
+            if (t) card.appendChild(el('div', 'smf-lb-text', t));
+        }
 
         var foot = el('div', 'smf-lb-foot');
         if (d.likes > 0) foot.appendChild(el('span', 'smf-likes', '♥ ' + d.likes));
