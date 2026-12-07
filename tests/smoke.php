@@ -33,8 +33,10 @@ file_put_contents($configFile, '<?php return ' . var_export($config, true) . ';'
 putenv("SMF_CONFIG=$configFile");
 
 $env = ['SMF_CONFIG' => $configFile, 'PATH' => getenv('PATH') ?: '/usr/bin:/bin'];
-$fixtureSrv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$fixturePort", "$root/tests/fixtures/router.php"], [0 => ['pipe', 'r'], 1 => ['file', "$tmp/fix.log", 'a'], 2 => ['file', "$tmp/fix.err", 'a']], $fp, null, $env);
-$appSrv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$appPort", '-t', "$root/public"], [0 => ['pipe', 'r'], 1 => ['file', "$tmp/app.log", 'a'], 2 => ['file', "$tmp/app.err", 'a']], $ap, null, $env);
+// SMF_PHP erlaubt eine externe Binary, z. B. SMF_PHP="/tmp/frankenphp php-cli"
+$phpCmd = preg_split('/\s+/', trim(getenv('SMF_PHP') ?: PHP_BINARY));
+$fixtureSrv = proc_open([...$phpCmd, '-S', "127.0.0.1:$fixturePort", "$root/tests/fixtures/router.php"], [0 => ['pipe', 'r'], 1 => ['file', "$tmp/fix.log", 'a'], 2 => ['file', "$tmp/fix.err", 'a']], $fp, null, $env);
+$appSrv = proc_open([...$phpCmd, '-S', "127.0.0.1:$appPort", '-t', "$root/public"], [0 => ['pipe', 'r'], 1 => ['file', "$tmp/app.log", 'a'], 2 => ['file', "$tmp/app.err", 'a']], $ap, null, $env);
 
 function waitPort(int $port): bool
 {

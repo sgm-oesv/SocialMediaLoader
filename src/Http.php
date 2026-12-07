@@ -24,11 +24,10 @@ final class Http
         $body = curl_exec($ch);
         if ($body === false) {
             $err = curl_error($ch);
-            curl_close($ch);
             throw new \RuntimeException("HTTP-Fehler: $err");
         }
         $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
+        // curl_close() weglassen: seit PHP 8.0 No-Op, ab 8.5 deprecated
         if ($status >= 400) {
             throw new \RuntimeException("HTTP $status von $url: " . mb_substr((string)$body, 0, 300));
         }
