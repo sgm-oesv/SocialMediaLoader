@@ -4,7 +4,6 @@
   font-size:14px;line-height:1.5;max-width:100%;box-sizing:border-box}
 .smf-widget *,.smf-widget *::before,.smf-widget *::after{box-sizing:border-box}
 .smf-theme-dark{--bg:#14181f;--fg:#e8edf4;--muted:#9aa7b8;--line:#2a3340;--card:#1b212b;--accent:#6ea8ff;--shadow:0 1px 3px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.35)}
-.smf-head h1{font-size:1.1rem;margin:0 0 .6rem}
 .smf-items{display:flex;flex-direction:column;gap:.9rem}
 .smf-layout-grid .smf-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:.9rem}
 .smf-layout-carousel .smf-items{flex-direction:row;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:.5rem}

@@ -74,7 +74,7 @@ tests/             ← Fixtures + Smoke-Test (php tests/smoke.php)
         data-target="#smf-feed" data-layout="grid" data-theme="light" async></script>
 ```
 Karten mit Avatar, Netzwerk-Badge, Zeitstempel, Beschreibungstext (ab 280 Zeichen einklappbar mit „Mehr anzeigen“), Bild (16:9) und Button „Beitrag ansehen“.
-`data-layout`: `list` | `grid` | `carousel` · `data-theme`: `light` | `dark` · optional `data-limit="1..50"`. Bilder werden mit `referrerpolicy="no-referrer"` geladen (umgeht Hotlink-Schutz von Facebook/Instagram).
+`data-layout`: `list` | `grid` | `carousel` · `data-theme`: `light` | `dark` · optional `data-limit="1..50"`. Bilder werden mit `referrerpolicy="no-referrer"` geladen (umgeht Hotlink-Schutz von Facebook/Instagram). In `grid`/`carousel` starten die Kacheln versetzt (stabil pro Beitrag aus der ID abgeleiteter Versatz 0–24 px, nicht mit gerader Kante).
 
 **JSON/JSONP** direkt: `feed.php?token=DEIN_TOKEN` bzw. `&callback=meineFunktion`.
 

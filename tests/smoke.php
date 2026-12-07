@@ -176,11 +176,15 @@ try {
     check('embed.php escaped XSS aus IG-Caption', str_contains($b, '&lt;script&gt;alert(1)&lt;/script&gt;') && !str_contains($b, '<script>alert(1)'));
     check('embed.php escaped FB-HTML', str_contains($b, '&lt;b&gt;FB&lt;/b&gt;'));
     check('embed.php: Button + Bild-Tag gerendert', str_contains($b, 'smf-btn') && str_contains($b, '<img') && str_contains($b, 'ytimg.com'));
+    check('embed.php: kein Widget-Name oben (kein smf-head)', !str_contains($b, 'smf-head'));
+    check('embed.php: versetzte Kacheln (margin-top im grid)', str_contains($b, 'margin-top:'));
 
     [$s, $b, $h] = http('GET', "$app/widget.js");
     check('widget.js wird als JS ausgeliefert', $s === 200 && str_contains($b, 'smf_cb_'));
     check('widget.js lädt widget.css automatisch', str_contains($b, "assets/widget.css"));
     check('widget.js rendert Bilder + Button', str_contains($b, 'smf-img') && str_contains($b, 'smf-btn'));
+    check('widget.js: kein Widget-Name-Header mehr', !str_contains($b, 'smf-head'));
+    check('widget.js: versetzte Kacheln (marginTop)', str_contains($b, 'marginTop'));
     $ytItem = null;
     foreach (($data['items'] ?? []) as $it) {
         if ($it['network'] === 'youtube') { $ytItem = $it; break; }

@@ -59,6 +59,11 @@
 
     function renderItem(it) {
         var art = el('article', 'smf-item smf-net-' + it.network);
+        // Versetzte Kacheln: stabiler "Zufalls"-Versatz pro Beitrag (aus der ID, 0-24 px),
+        // damit die Reihe oben nicht mit gerader Kante beginnt — nur in grid/carousel
+        if (layout === 'grid' || layout === 'carousel') {
+            art.style.marginTop = (Math.abs(it.id || 0) % 25) + 'px';
+        }
 
         var head = el('header', 'smf-item-head');
         if (it.author_avatar) {
@@ -119,11 +124,7 @@
         if (!box) return;
         box.className = 'smf-widget smf-layout-' + layout + ' smf-theme-' + theme;
         box.textContent = '';
-        if (data.widget && data.widget.name) {
-            var h = el('header', 'smf-head');
-            h.appendChild(el('h1', '', data.widget.name));
-            box.appendChild(h);
-        }
+        // Widget-Name wird nicht mehr über den Beiträgen ausgegeben
         var wrap = el('div', 'smf-items');
         (data.items || []).forEach(function (it) { wrap.appendChild(renderItem(it)); });
         if (!(data.items || []).length) wrap.appendChild(el('p', 'smf-empty', 'Zurzeit keine Beiträge.'));

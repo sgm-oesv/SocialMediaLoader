@@ -35,8 +35,8 @@ final class Widget
         $name = Util::e($widget['name']);
         $layout = in_array($layout, ['list', 'grid', 'carousel'], true) ? $layout : (string)$widget['layout'];
         $theme = in_array($theme, ['light', 'dark'], true) ? $theme : (string)$widget['theme'];
-        $html = self::itemsHtml($items, $widget);
-        $showName = $name !== '' ? '<header class="smf-head"><h1>' . $name . '</h1></header>' : '';
+        $html = self::itemsHtml($items, $widget, $layout);
+        // Widget-Name wird NICHT mehr oben ausgegeben (nur noch als <title> der iframe-Seite)
 
         return '<!doctype html><html lang="de"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -44,14 +44,13 @@ final class Widget
             . '<title>' . $name . '</title>'
             . '<style>' . $css . '</style></head><body class="smf-body">'
             . '<div class="smf-widget smf-layout-' . Util::e($layout) . ' smf-theme-' . Util::e($theme) . '">'
-            . $showName
             . '<div class="smf-items">' . $html . '</div>'
             . '<footer class="smf-foot"><a href="https://github.com/sgm-oesv/SocialMediaLoader" target="_blank" rel="noopener noreferrer">SocialMediaLoader</a></footer>'
             . '</div></body></html>';
     }
 
     /** @param list<array<string,mixed>> $items @param array<string,mixed> $widget */
-    public static function itemsHtml(array $items, array $widget): string
+    public static function itemsHtml(array $items, array $widget, string $layout = 'list'): string
     {
         if (!$items) {
             return '<p class="smf-empty">Zurzeit keine Beiträge.</p>';
@@ -64,7 +63,11 @@ final class Widget
         $out = '';
         foreach ($items as $it) {
             $link = $it['permalink'] !== '' ? $it['permalink'] : '#';
-            $out .= '<article class="smf-item smf-net-' . Util::e($it['network']) . '">';
+            // Versetzte Kacheln in grid/carousel: stabiler Versatz pro Beitrag (ID % 25 px)
+            $style = in_array($layout, ['grid', 'carousel'], true)
+                ? ' style="margin-top:' . (((int)$it['id']) % 25) . 'px"'
+                : '';
+            $out .= '<article class="smf-item smf-net-' . Util::e($it['network']) . '"' . $style . '>';
             $out .= '<header class="smf-item-head">';
             if ($showAvatar && $it['author_avatar'] !== '') {
                 $out .= '<img class="smf-avatar" src="' . Util::e($it['author_avatar']) . '" alt="" loading="lazy">';
