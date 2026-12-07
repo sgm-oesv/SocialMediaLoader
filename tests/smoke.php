@@ -212,7 +212,7 @@ try {
     $headRule = preg_match('/\.smf-item-head\{[^}]*\}/', $bCss, $mm) ? $mm[0] : '';
     check('widget.css: Headline bold + Abstand darunter halbiert', str_contains($headRule, 'margin-bottom:.225rem') && str_contains($headRule, 'font-weight:700'));
     [$s, $bExtra] = http('GET', "$app/assets/widget-extra.js");
-    check('widget-extra.js: Stagger-Offsets 20/40/60/80 + Lightbox', $s === 200 && str_contains($bExtra, '[20, 40, 60, 80]') && str_contains($bExtra, 'openLightbox'));
+    check('widget-extra.js: zufälliger Spalten-Versatz 20-80 px + Lightbox', $s === 200 && str_contains($bExtra, 'Math.random() * 61') && str_contains($bExtra, 'openLightbox'));
     $ytItem = null;
     foreach (($data['items'] ?? []) as $it) {
         if ($it['network'] === 'youtube') { $ytItem = $it; break; }

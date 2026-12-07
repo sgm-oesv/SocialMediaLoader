@@ -7,7 +7,9 @@ window.SMF = window.SMF || {};
 (function () {
     'use strict';
     var NET_LABEL = { youtube: 'YouTube', vimeo: 'Vimeo', twitter: 'X/Twitter', facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn' };
-    var COL_OFFSETS = [20, 40, 60, 80];
+
+    // zufälliger Versatz pro Spalte/Karte: 20–80 px (bei jedem Laden neu -> nicht starr)
+    function colOffset() { return 20 + Math.floor(Math.random() * 61); }
 
     function el(tag, cls, text) {
         var e = document.createElement(tag);
@@ -26,18 +28,16 @@ window.SMF = window.SMF || {};
             var l = it.offsetLeft;
             if (!firstPerColumn[l] || it.offsetTop < firstPerColumn[l].offsetTop) firstPerColumn[l] = it;
         });
-        var i = 0;
         Object.keys(firstPerColumn).map(Number).sort(function (a, b) { return a - b; }).forEach(function (l) {
-            firstPerColumn[l].style.marginTop = COL_OFFSETS[i % COL_OFFSETS.length] + 'px';
-            i++;
+            firstPerColumn[l].style.marginTop = colOffset() + 'px';
         });
     }
 
-    // carousel (horizontal): erste 4 sichtbare Karten versetzen
+    // carousel (horizontal): erste 4 sichtbare Karten zufällig versetzen
     function staggerRow(box) {
         var items = box.querySelectorAll('.smf-item');
-        for (var i = 0; i < Math.min(COL_OFFSETS.length, items.length); i++) {
-            items[i].style.marginTop = COL_OFFSETS[i] + 'px';
+        for (var i = 0; i < Math.min(4, items.length); i++) {
+            items[i].style.marginTop = colOffset() + 'px';
         }
     }
 
