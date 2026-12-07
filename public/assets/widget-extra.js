@@ -1,0 +1,133 @@
+/*
+ * SocialMediaLoader — widget-extra.js
+ * Wird von widget.js automatisch nachgeladen und in embed.php (iframe) eingebunden.
+ * Enthält: Spalten-Stagger (erste Karte pro Spalte 20/40/60/80 px) + Lightbox.
+ */
+window.SMF = window.SMF || {};
+(function () {
+    'use strict';
+    var NET_LABEL = { youtube: 'YouTube', vimeo: 'Vimeo', twitter: 'X/Twitter', facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn' };
+    var COL_OFFSETS = [20, 40, 60, 80];
+
+    function el(tag, cls, text) {
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+    }
+
+    // grid/masonry: erstes Element jeder Spalte um 20/40/60/80 px versetzen (keine glatte Oberkante)
+    function staggerColumns(box) {
+        if (!box) return;
+        var items = box.querySelectorAll('.smf-item');
+        if (!items.length) return;
+        var firstPerColumn = {};
+        items.forEach(function (it) {
+            var l = it.offsetLeft;
+            if (!firstPerColumn[l] || it.offsetTop < firstPerColumn[l].offsetTop) firstPerColumn[l] = it;
+        });
+        var i = 0;
+        Object.keys(firstPerColumn).map(Number).sort(function (a, b) { return a - b; }).forEach(function (l) {
+            firstPerColumn[l].style.marginTop = COL_OFFSETS[i % COL_OFFSETS.length] + 'px';
+            i++;
+        });
+    }
+
+    // carousel (horizontal): erste 4 sichtbare Karten versetzen
+    function staggerRow(box) {
+        var items = box.querySelectorAll('.smf-item');
+        for (var i = 0; i < Math.min(COL_OFFSETS.length, items.length); i++) {
+            items[i].style.marginTop = COL_OFFSETS[i] + 'px';
+        }
+    }
+
+    function openLightbox(d) {
+        var ov = el('div', 'smf-lb');
+        var card = el('div', 'smf-lb-card');
+        // Theme-Variablen (hell/dunkel + Akzentfarbe) vom Widget übernehmen
+        var host = document.querySelector('.smf-widget');
+        if (host) {
+            var cs = getComputedStyle(host);
+            ['--bg', '--fg', '--muted', '--line', '--card', '--accent'].forEach(function (v) {
+                var val = cs.getPropertyValue(v);
+                if (val) card.style.setProperty(v, val);
+            });
+        }
+        var closed = false;
+        function close() {
+            if (closed) return;
+            closed = true;
+            ov.remove();
+            document.body.style.overflow = '';
+            document.removeEventListener('keydown', onKey);
+        }
+        function onKey(e) { if (e.key === 'Escape') close(); }
+
+        var x = el('button', 'smf-lb-close', '×');
+        x.type = 'button';
+        x.title = 'Schließen';
+        x.addEventListener('click', close);
+        card.appendChild(x);
+
+        if (d.video) {
+            var f = el('iframe');
+            f.src = d.video;
+            f.allow = 'autoplay; fullscreen; picture-in-picture';
+            f.allowFullscreen = true;
+            card.appendChild(f);
+        } else if (d.image) {
+            var im = el('img');
+            im.src = d.image;
+            im.alt = d.author || '';
+            im.referrerPolicy = 'no-referrer';
+            card.appendChild(im);
+        }
+
+        var meta = el('div', 'smf-meta');
+        meta.appendChild(el('span', 'smf-badge', NET_LABEL[d.net] || d.net || ''));
+        meta.appendChild(el('time', 'smf-time', d.time || ''));
+        card.appendChild(meta);
+
+        if (d.text) card.appendChild(el('div', 'smf-lb-text', d.text));
+
+        var foot = el('div', 'smf-lb-foot');
+        if (d.likes > 0) foot.appendChild(el('span', 'smf-likes', '♥ ' + d.likes));
+        var out = el('a', 'smf-btn', 'Auf ' + (NET_LABEL[d.net] || 'der Plattform') + ' öffnen');
+        out.href = /^https?:\/\//i.test(d.permalink || '') ? d.permalink : '#';
+        out.target = '_blank';
+        out.rel = 'noopener noreferrer';
+        foot.appendChild(out);
+        card.appendChild(foot);
+
+        ov.appendChild(card);
+        ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+        document.addEventListener('keydown', onKey);
+        document.body.appendChild(ov);
+        document.body.style.overflow = 'hidden';
+    }
+
+    // Klick auf „Beitrag ansehen“ öffnet die Lightbox (per Strg/Klick geht es wie gewohnt in neuem Tab)
+    function bindLightbox(root) {
+        Array.prototype.forEach.call(root.querySelectorAll('.smf-btn'), function (btn) {
+            btn.addEventListener('click', function (e) {
+                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                openLightbox({
+                    permalink: btn.getAttribute('href') || '',
+                    image: btn.getAttribute('data-img') || '',
+                    text: btn.getAttribute('data-text') || '',
+                    likes: parseInt(btn.getAttribute('data-likes') || '0', 10),
+                    net: btn.getAttribute('data-net') || '',
+                    time: btn.getAttribute('data-time') || '',
+                    author: btn.getAttribute('data-author') || '',
+                    video: btn.getAttribute('data-video') || ''
+                });
+            });
+        });
+    }
+
+    window.SMF.staggerColumns = staggerColumns;
+    window.SMF.staggerRow = staggerRow;
+    window.SMF.openLightbox = openLightbox;
+    window.SMF.bindLightbox = bindLightbox;
+})();

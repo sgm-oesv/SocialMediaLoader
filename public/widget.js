@@ -6,7 +6,7 @@
  *           data-target="#smf-feed" data-layout="grid" data-theme="light" async></script>
  * Parameter alternativ als data-*: data-token, data-target, data-layout (list|grid|carousel),
  * data-theme (light|dark), data-limit (1..50).
- * Lädt sein Stylesheet (assets/widget.css) automatisch nach.
+ * Lädt sein Stylesheet (assets/widget.css) und widget-extra.js (Stagger + Lightbox) automatisch nach.
  * Rendert XSS-sicher per DOM-API (textContent, keine innerHTML mit Feed-Daten).
  */
 (function () {
@@ -30,7 +30,7 @@
     if (!token) return;
     var base = src.replace(/\/widget\.js(\?.*)?$/, '');
 
-    // Stylesheet automatisch nachladen, damit das Widget auch ohne extra <link> gestylt ist
+    // Stylesheet automatisch nachladen
     if (!document.querySelector('link[data-smf-widget-css]')) {
         var css = document.createElement('link');
         css.rel = 'stylesheet';
@@ -40,7 +40,7 @@
     }
 
     var NET_LABEL = { youtube: 'YouTube', vimeo: 'Vimeo', twitter: 'X/Twitter', facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn' };
-    var MAX_TEXT = 140; // Beschreibungstext ab dieser Länge einklappen ("Mehr anzeigen") — kompakt (~50 %)
+    var MAX_TEXT = 140; // Text kompakt (~50 %), dann inline "mehr >>"
 
     function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
     function el(tag, cls, text) {
@@ -56,14 +56,21 @@
         a.rel = 'noopener noreferrer';
         return a;
     }
+    function videoEmbed(it) {
+        var p = it.permalink || '';
+        if (it.network === 'youtube') {
+            var m = p.match(/[?&]v=([\w-]{11})/);
+            if (m) return 'https://www.youtube-nocookie.com/embed/' + m[1];
+        }
+        if (it.network === 'vimeo') {
+            var m2 = p.match(/vimeo\.com\/(\d+)/);
+            if (m2) return 'https://player.vimeo.com/video/' + m2[1];
+        }
+        return '';
+    }
 
     function renderItem(it) {
         var art = el('article', 'smf-item smf-net-' + it.network);
-        // Versetzte Kacheln: stabiler "Zufalls"-Versatz pro Beitrag (aus der ID, 0-24 px),
-        // damit die Reihe oben nicht mit gerader Kante beginnt — nur in grid/carousel
-        if (layout === 'grid' || layout === 'carousel') {
-            art.style.marginTop = (Math.abs(it.id || 0) % 25) + 'px';
-        }
 
         // 1) Bild zuerst, randvoll bis zur Oberkante der Karte (full-bleed via CSS)
         if (it.image_url) {
@@ -77,7 +84,7 @@
             art.appendChild(ia);
         }
 
-        // 2) Quelle-Label (Netzwerk-Badge) — darüber steht nichts mehr außer ggf. dem Bild
+        // 2) Quelle-Label (Badge) + Datum — darüber steht nichts mehr außer ggf. dem Bild
         var head = el('header', 'smf-item-head');
         var meta = el('div', 'smf-meta');
         meta.appendChild(el('span', 'smf-badge', NET_LABEL[it.network] || it.network));
@@ -85,28 +92,34 @@
         head.appendChild(meta);
         art.appendChild(head);
 
-        // 3) Beschreibungstext, kompakt (~50 %)
+        // 3) Text kompakt; "mehr >>" inline direkt im Anschluss
         if (it.content) {
             if (it.content.length > MAX_TEXT) {
                 var cut = it.content.slice(0, MAX_TEXT);
                 var sp = cut.lastIndexOf(' ');
                 if (sp > 60) cut = cut.slice(0, sp); // nicht mitten im Wort abschneiden
-                var c = el('div', 'smf-content', cut + ' …');
-                var more = el('button', 'smf-more', 'Mehr anzeigen');
+                var c = el('div', 'smf-content');
+                c.appendChild(document.createTextNode(cut + ' … '));
+                var more = el('button', 'smf-more', 'mehr >>');
                 more.type = 'button';
-                more.addEventListener('click', function () {
-                    c.textContent = it.content;
-                    if (more.parentNode) more.parentNode.removeChild(more);
-                });
+                more.addEventListener('click', function () { c.textContent = it.content; });
+                c.appendChild(more);
                 art.appendChild(c);
-                art.appendChild(more);
             } else {
                 art.appendChild(el('div', 'smf-content', it.content));
             }
         }
 
         var foot = el('footer', 'smf-item-foot');
-        foot.appendChild(link(it.permalink, 'smf-btn', 'Beitrag ansehen'));
+        var btn = link(it.permalink, 'smf-btn', 'Beitrag ansehen'); // Klick öffnet Lightbox (widget-extra.js)
+        btn.dataset.img = it.image_url || '';
+        btn.dataset.text = it.content || '';
+        btn.dataset.likes = String(it.likes || 0);
+        btn.dataset.net = it.network || '';
+        btn.dataset.time = it.time_ago || '';
+        btn.dataset.author = it.author_name || '';
+        btn.dataset.video = videoEmbed(it);
+        foot.appendChild(btn);
         if (it.likes > 0) foot.appendChild(el('span', 'smf-likes', '♥ ' + it.likes));
         art.appendChild(foot);
         return art;
@@ -120,20 +133,43 @@
         // Button-Farbe aus den Settings (validiertes Hex) als Akzent setzen
         var bc = data.widget && data.widget.button_color;
         if (bc && /^#[0-9a-fA-F]{6}$/.test(bc)) box.style.setProperty('--accent', bc);
-        // Widget-Name wird nicht mehr über den Beiträgen ausgegeben
         var wrap = el('div', 'smf-items');
         (data.items || []).forEach(function (it) { wrap.appendChild(renderItem(it)); });
         if (!(data.items || []).length) wrap.appendChild(el('p', 'smf-empty', 'Zurzeit keine Beiträge.'));
         box.appendChild(wrap);
+
+        if (window.SMF) {
+            SMF.bindLightbox(box);
+            if (layout === 'grid') {
+                // erste Karte pro Spalte um 20/40/60/80 px versetzen (keine glatte Oberkante)
+                requestAnimationFrame(function () { window.SMF && SMF.staggerColumns(box); });
+                window.addEventListener('load', function () { window.SMF && SMF.staggerColumns(box); });
+            } else if (layout === 'carousel') {
+                SMF.staggerRow(box);
+            }
+        }
     }
 
-    var cb = 'smf_cb_' + Math.random().toString(36).slice(2);
-    window[cb] = function (data) { try { render(data); } finally { delete window[cb]; } };
-    var s = document.createElement('script');
-    s.src = base + '/feed.php?token=' + encodeURIComponent(token) + '&format=jsonp&callback=' + cb + (limit ? '&limit=' + encodeURIComponent(limit) : '');
-    s.onerror = function () {
-        var box = document.querySelector(target);
-        if (box) box.appendChild(el('p', 'smf-empty', 'Feed konnte nicht geladen werden.'));
-    };
-    document.head.appendChild(s);
+    function boot() {
+        var cb = 'smf_cb_' + Math.random().toString(36).slice(2);
+        window[cb] = function (data) { try { render(data); } finally { delete window[cb]; } };
+        var s = document.createElement('script');
+        s.src = base + '/feed.php?token=' + encodeURIComponent(token) + '&format=jsonp&callback=' + cb + (limit ? '&limit=' + encodeURIComponent(limit) : '');
+        s.onerror = function () {
+            var box = document.querySelector(target);
+            if (box) box.appendChild(el('p', 'smf-empty', 'Feed konnte nicht geladen werden.'));
+        };
+        document.head.appendChild(s);
+    }
+
+    // widget-extra.js (Stagger + Lightbox) zuerst laden, dann Feed holen
+    if (window.SMF) {
+        boot();
+    } else {
+        var xs = document.createElement('script');
+        xs.src = base + '/assets/widget-extra.js';
+        xs.onload = boot;
+        xs.onerror = boot; // ohne Extra-JS trotzdem rendern (nur ohne Lightbox/Stagger)
+        document.head.appendChild(xs);
+    }
 })();

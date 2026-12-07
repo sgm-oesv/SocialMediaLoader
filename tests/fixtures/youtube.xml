@@ -9,7 +9,7 @@
     <published>2025-12-01T10:00:00+00:00</published>
     <author><name>Smoke Channel</name></author>
     <media:group>
-      <media:description>Beschreibung Video eins</media:description>
+      <media:description>Beschreibung Video eins — langer Text zum Testen der Kürzung: Lorem ipsum dolor sit amet, consetetur sadipscing elitr, sed diam nonumy eirmod tempor invidunt ut labore et dolore magna aliquyam erat, sed diam voluptua. At vero eos et accusam et justo duo dolores et ea rebum. Stet clita kasd gubergren, no sea takimata sanctus est Lorem ipsum dolor sit amet. Ende des langen Textes.</media:description>
       <media:thumbnail url="https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg"/>
       <media:thumbnail url="https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"/>
     </media:group>

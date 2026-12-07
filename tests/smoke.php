@@ -190,7 +190,10 @@ try {
     check('embed.php escaped FB-HTML', str_contains($b, '&lt;b&gt;FB&lt;/b&gt;'));
     check('embed.php: Button + Bild-Tag gerendert', str_contains($b, 'smf-btn') && str_contains($b, '<img') && str_contains($b, 'ytimg.com'));
     check('embed.php: kein Widget-Name oben (kein smf-head)', !str_contains($b, 'smf-head'));
-    check('embed.php: versetzte Kacheln (margin-top im grid)', str_contains($b, 'margin-top:'));
+    check('embed.php: Stagger+Lightbox via widget-extra.js', str_contains($b, 'assets/widget-extra.js'));
+    check('embed.php: "mehr >>" inline', str_contains($b, 'mehr &gt;&gt;'));
+    check('embed.php: Lightbox-Daten am Button (YouTube data-video)', str_contains($b, 'data-video="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"'));
+    check('embed.php: CSP erlaubt Video-Frames', str_contains($b, 'frame-src'));
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
     check('embed.php: Button-Farbe als --accent-Override (#ff0000)', str_contains($b, '--accent:#ff0000'));
 
@@ -199,10 +202,15 @@ try {
     check('widget.js lädt widget.css automatisch', str_contains($b, "assets/widget.css"));
     check('widget.js rendert Bilder + Button', str_contains($b, 'smf-img') && str_contains($b, 'smf-btn'));
     check('widget.js: kein Widget-Name-Header mehr', !str_contains($b, 'smf-head'));
-    check('widget.js: versetzte Kacheln (marginTop)', str_contains($b, 'marginTop'));
+    check('widget.js: Spalten-Stagger 20/40/60/80 (widget-extra.js)', str_contains($b, 'widget-extra.js') && str_contains($b, 'staggerColumns'));
+    check('widget.js: "mehr >>" inline statt "Mehr anzeigen"', str_contains($b, 'mehr >>') && !str_contains($b, 'Mehr anzeigen'));
+    check('widget.js: Lightbox am Button gebunden', str_contains($b, 'bindLightbox'));
     check('widget.js: setzt --accent aus button_color', str_contains($b, "setProperty('--accent'"));
     [$s, $bCss] = http('GET', "$app/assets/widget.css");
     check('widget.css: Masonry-Spalten (column-width) statt gestretchtem Grid', str_contains($bCss, 'column-width:240px'));
+    check('widget.css: Lightbox-Styles + Abstand über Quelle/Datum', str_contains($bCss, '.smf-lb') && str_contains($bCss, 'margin-top:.4rem'));
+    [$s, $bExtra] = http('GET', "$app/assets/widget-extra.js");
+    check('widget-extra.js: Stagger-Offsets 20/40/60/80 + Lightbox', $s === 200 && str_contains($bExtra, '[20, 40, 60, 80]') && str_contains($bExtra, 'openLightbox'));
     $ytItem = null;
     foreach (($data['items'] ?? []) as $it) {
         if ($it['network'] === 'youtube') { $ytItem = $it; break; }

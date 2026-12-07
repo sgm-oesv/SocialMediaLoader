@@ -42,14 +42,32 @@ final class Widget
 
         return '<!doctype html><html lang="de"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            . '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; img-src https: http: data:; style-src \'self\' \'unsafe-inline\'; script-src \'unsafe-inline\'">'
+            . '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\' \'unsafe-inline\'; style-src \'self\' \'unsafe-inline\'; img-src https: http: data:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com">'
             . '<title>' . $name . '</title>'
             . '<style>' . $css . '</style>'
             . '<style>.smf-widget{--accent:' . $accent . '}</style></head><body class="smf-body">'
             . '<div class="smf-widget smf-layout-' . Util::e($layout) . ' smf-theme-' . Util::e($theme) . '">'
             . '<div class="smf-items">' . $html . '</div>'
             . '<footer class="smf-foot"><a href="https://github.com/sgm-oesv/SocialMediaLoader" target="_blank" rel="noopener noreferrer">SocialMediaLoader</a></footer>'
-            . '</div></body></html>';
+            . '</div>'
+            . '<script src="assets/widget-extra.js"></script>'
+            . '<script>if(window.SMF){SMF.bindLightbox(document);var w=document.querySelector(".smf-widget");'
+            . 'if(document.querySelector(".smf-layout-grid")){requestAnimationFrame(function(){SMF.staggerColumns(w)});window.addEventListener("load",function(){SMF.staggerColumns(w)});}'
+            . 'if(document.querySelector(".smf-layout-carousel")){SMF.staggerRow(w);}'
+            . 'Array.prototype.forEach.call(document.querySelectorAll(".smf-more"),function(b){b.addEventListener("click",function(){b.parentNode.textContent=b.getAttribute("data-full")||"";});});}'
+            . '</script></body></html>';
+    }
+
+    /** YouTube/Vimeo-Permalink -> Embed-URL für die Lightbox, sonst leer. */
+    private static function videoEmbed(string $network, string $permalink): string
+    {
+        if ($network === 'youtube' && preg_match('/[?&]v=([\w-]{11})/', $permalink, $m)) {
+            return 'https://www.youtube-nocookie.com/embed/' . $m[1];
+        }
+        if ($network === 'vimeo' && preg_match('#vimeo\.com/(\d+)#', $permalink, $m)) {
+            return 'https://player.vimeo.com/video/' . $m[1];
+        }
+        return '';
     }
 
     /** @param list<array<string,mixed>> $items @param array<string,mixed> $widget */
@@ -65,11 +83,8 @@ final class Widget
         $out = '';
         foreach ($items as $it) {
             $link = $it['permalink'] !== '' ? $it['permalink'] : '#';
-            // Versetzte Kacheln in grid/carousel: stabiler Versatz pro Beitrag (ID % 25 px)
-            $style = in_array($layout, ['grid', 'carousel'], true)
-                ? ' style="margin-top:' . (((int)$it['id']) % 25) . 'px"'
-                : '';
-            $out .= '<article class="smf-item smf-net-' . Util::e($it['network']) . '"' . $style . '>';
+            // Spalten-Stagger (20/40/60/80 px) läuft per JS (widget-extra.js) — serverseitig nicht erkennbar
+            $out .= '<article class="smf-item smf-net-' . Util::e($it['network']) . '">';
             // 1) Bild zuerst, randvoll bis zur Oberkante der Karte (full-bleed via CSS)
             if ($showImages && $it['image_url'] !== '') {
                 $out .= '<a class="smf-img" href="' . Util::e($link) . '" target="_blank" rel="noopener noreferrer">'
@@ -80,12 +95,22 @@ final class Widget
                 . ($showNet ? '<span class="smf-badge">' . Util::e($labels[$it['network']] ?? $it['network']) . '</span>' : '')
                 . '<time class="smf-time" datetime="' . Util::e($it['published_at']) . '">' . Util::e($it['time_ago']) . '</time>'
                 . '</div></header>';
-            // 3) Text kompakt (~50 %)
+            // 3) Text kompakt (~50 %); "mehr >>" inline direkt im Anschluss
             if ($it['content'] !== '') {
-                $out .= '<div class="smf-content">' . nl2br(Util::e(Util::truncate($it['content'], 300))) . '</div>';
+                if (mb_strlen($it['content']) > 300) {
+                    $out .= '<div class="smf-content">' . nl2br(Util::e(Util::truncate($it['content'], 300)))
+                        . '… <button type="button" class="smf-more" data-full="' . Util::e($it['content']) . '">mehr &gt;&gt;</button></div>';
+                } else {
+                    $out .= '<div class="smf-content">' . nl2br(Util::e($it['content'])) . '</div>';
+                }
             }
+            $video = self::videoEmbed((string)$it['network'], (string)$it['permalink']);
             $out .= '<footer class="smf-item-foot">'
-                . '<a class="smf-btn" href="' . Util::e($link) . '" target="_blank" rel="noopener noreferrer">Beitrag ansehen</a>'
+                . '<a class="smf-btn" href="' . Util::e($link) . '" target="_blank" rel="noopener noreferrer"'
+                . ' data-img="' . Util::e($it['image_url']) . '" data-text="' . Util::e($it['content']) . '"'
+                . ' data-likes="' . (int)$it['likes'] . '" data-net="' . Util::e($it['network']) . '"'
+                . ' data-time="' . Util::e($it['time_ago']) . '" data-author="' . Util::e($it['author_name']) . '"'
+                . ' data-video="' . Util::e($video) . '">Beitrag ansehen</a>'
                 . ($showLikes && $it['likes'] > 0 ? ' <span class="smf-likes">♥ ' . (int)$it['likes'] . '</span>' : '')
                 . '</footer></article>';
         }
