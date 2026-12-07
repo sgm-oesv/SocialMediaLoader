@@ -61,10 +61,12 @@ return [
             'graph'        => 'https://graph.facebook.com/v21.0',
             'access_token' => '',
         ],
-        // LinkedIn: OAuth2-Access-Token (r_organization_social), Organisations-ID als Kennung.
+        // LinkedIn: OAuth2-Access-Token (r_organization_social, Produkt „Share on LinkedIn“),
+        // Organisations-ID als Kennung. Optional 'version' => '202501' für festen LinkedIn-Version-Header.
         'linkedin' => [
             'api'          => 'https://api.linkedin.com/v2',
             'access_token' => '',
+            'version'      => '',
         ],
     ],
 ];

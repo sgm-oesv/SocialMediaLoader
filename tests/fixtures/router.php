@@ -8,7 +8,9 @@ elseif (str_contains($p, 'by/username'))    { $f = 'twitter_user.json'; $ct = 'a
 elseif (str_contains($p, '/tweets'))        { $f = 'twitter_tweets.json'; $ct = 'application/json'; }
 elseif (str_contains($p, '/fb/'))           { $f = 'fb.json'; $ct = 'application/json'; }
 elseif (str_contains($p, '/ig/'))           { $f = 'ig.json'; $ct = 'application/json'; }
-elseif (str_contains($p, '/li403/organizations')) { http_response_code(403); header('Content-Type: application/json'); exit('{"status":403,"serviceErrorCode":100,"code":"ACCESS_DENIED","message":"Not enough permissions to access: organizations.GET.NO_VERSION"}'); }
+elseif (str_contains($p, '/li403/ugcPosts') || str_contains($p, '/lishares/ugcPosts')) { http_response_code(403); header('Content-Type: application/json'); exit('{"status":403,"serviceErrorCode":100,"code":"ACCESS_DENIED","message":"Not enough permissions to access: ugcPosts.FINDER-authors.NO_VERSION"}'); }
+elseif (str_contains($p, '/li403/organizations') || str_contains($p, '/liorg403/organizations')) { http_response_code(403); header('Content-Type: application/json'); exit('{"status":403,"serviceErrorCode":100,"code":"ACCESS_DENIED","message":"Not enough permissions to access: organizations.GET.NO_VERSION"}'); }
+elseif (str_contains($p, '/lishares/shares')) { $f = 'li_shares.json'; $ct = 'application/json'; }
 elseif (str_contains($p, 'ugcPosts'))       { $f = 'li.json'; $ct = 'application/json'; }
 elseif (str_contains($p, 'organizations'))  { $f = 'li_org.json'; $ct = 'application/json'; }
 else { http_response_code(404); exit('no fixture for ' . $p); }

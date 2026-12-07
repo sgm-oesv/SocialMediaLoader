@@ -147,9 +147,21 @@ try {
     check('keine Feed-Fehler: ' . json_encode($errs), $errs === []);
 
     // LinkedIn-Fallback: /organizations liefert 403 ACCESS_DENIED -> ugcPosts trotzdem laden, Name = Fallback
-    $liItems = (new SMF\Feeds\LinkedIn())->fetch('42', ['api' => "http://127.0.0.1:$fixturePort/li403", 'access_token' => 'TEST']);
+    $liItems = (new SMF\Feeds\LinkedIn())->fetch('42', ['api' => "http://127.0.0.1:$fixturePort/liorg403", 'access_token' => 'TEST']);
     check('LinkedIn: 403 bei /organizations wird toleriert, ugcPosts geladen, Fallback-Name',
         count($liItems) >= 1 && str_contains((string)$liItems[0]['author_name'], 'LinkedIn 42'));
+
+    // LinkedIn: ugcPosts 403 UND shares 403 -> verständliche Fehlermeldung mit Rechte-Hinweis
+    try {
+        (new SMF\Feeds\LinkedIn())->fetch('42', ['api' => "http://127.0.0.1:$fixturePort/li403", 'access_token' => 'TEST']);
+        // li403 liefert bei ugcPosts 403 -> Fallback shares -> 404 -> Exception erwartet; ohne Exception = fail
+        check('LinkedIn: 403 ugcPosts -> Fehler mit Rechte-Hinweis', false);
+    } catch (Throwable $e) {
+        check('LinkedIn: 403 ugcPosts -> Fehler mit Rechte-Hinweis', str_contains($e->getMessage(), 'r_organization_social'));
+    }
+    // LinkedIn: ugcPosts 403, aber /shares klappt -> Fallback liefert Items
+    $shares = (new SMF\Feeds\LinkedIn())->fetch('42', ['api' => "http://127.0.0.1:$fixturePort/lishares", 'access_token' => 'TEST']);
+    check('LinkedIn: Fallback auf /shares liefert Items', count($shares) >= 1 && str_contains((string)$shares[0]['content'], 'Share Fallback'));
 
     // Widget anlegen
     [$s, $b] = http('GET', "$app/admin/widgets.php", null, $jar);

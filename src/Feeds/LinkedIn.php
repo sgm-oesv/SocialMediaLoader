@@ -5,7 +5,6 @@ namespace SMF\Feeds;
 
 use SMF\Fetcher;
 use SMF\Http;
-use SMF\Util;
 
 /** LinkedIn: UGC-Posts einer Organisation. Kennung: Organisations-ID (numerisch oder urn:...). */
 final class LinkedIn implements Fetcher
@@ -26,12 +25,15 @@ final class LinkedIn implements Fetcher
             'Authorization: Bearer ' . $token,
             'X-Restli-Protocol-Version: 2.0.0',
         ];
+        // optional: feste API-Version (z. B. 202501) — in den Einstellungen als „version“
+        if (!empty($cfg['version'])) {
+            $headers[] = 'LinkedIn-Version: ' . $cfg['version'];
+        }
         $urn = str_starts_with($identifier, 'urn:') ? $identifier : 'urn:li:organization:' . $identifier;
-        $orgId = str_starts_with($identifier, 'urn:') ? substr($identifier, strrpos($identifier, ':') + 1) : $identifier;
+        $orgId = str_starts_with($identifier, 'urn:') ? substr($identifier, (int)strrpos($identifier, ':') + 1) : $identifier;
 
-        // Anzeigename der Organisation nur best-effort: ohne zusätzliches Produkt-Recht
-        // antwortet LinkedIn hier mit 403 ACCESS_DENIED (organizations.GET.NO_VERSION) —
-        // dann Fallback auf die ID, der Feed selbst (/ugcPosts) braucht nur r_organization_social.
+        // Anzeigename der Organisation nur best-effort (403 ACCESS_DENIED organizations.GET.NO_VERSION
+        // ist ohne Extra-Recht normal) — Fallback auf die ID:
         $orgName = 'LinkedIn ' . $orgId;
         try {
             $org = Http::getJson("$api/organizations/" . rawurlencode($orgId) . '?projection=(id,localizedName)', $headers);
@@ -42,13 +44,25 @@ final class LinkedIn implements Fetcher
             // ignorieren — Name ist optional
         }
 
-        $url = "$api/ugcPosts?q=authors&authors=" . rawurlencode($urn) . '&count=25';
-        $data = Http::getJson($url, $headers);
+        // Primär: ugcPosts (braucht r_organization_social). Bei 403 Fallback auf älteres /shares.
+        $err = null;
+        try {
+            $data = Http::getJson("$api/ugcPosts?q=authors&authors=" . rawurlencode($urn) . '&count=25', $headers);
+        } catch (\Throwable $e) {
+            $err = $e;
+            try {
+                $data = Http::getJson("$api/shares?q=owners&owners=" . rawurlencode($urn) . '&count=25', $headers);
+            } catch (\Throwable $e2) {
+                throw new \RuntimeException(self::hint($err->getMessage()));
+            }
+        }
 
         $items = [];
         foreach (($data['elements'] ?? []) as $el) {
             $id = (string)($el['id'] ?? '');
-            $text = $el['specificContent']['com.linkedin.ugc.ShareContent']['shareCommentary']['text'] ?? '';
+            // ugcPosts- und shares-Formulierungen abdecken:
+            $text = $el['specificContent']['com.linkedin.ugc.ShareContent']['shareCommentary']['text']
+                ?? ($el['text']['text'] ?? '');
             $ts = isset($el['created']['time']) ? gmdate('Y-m-d H:i:s', (int)($el['created']['time'] / 1000)) : gmdate('Y-m-d H:i:s');
             $items[] = [
                 'external_id'   => $id,
@@ -64,5 +78,17 @@ final class LinkedIn implements Fetcher
             ];
         }
         return $items;
+    }
+
+    /** LinkedIn-403 in eine verständliche, handlungsleitende Meldung übersetzen. */
+    private static function hint(string $msg): string
+    {
+        if (str_contains($msg, '403') || str_contains($msg, 'ACCESS_DENIED')) {
+            return 'LinkedIn verweigert den Zugriff (403 ACCESS_DENIED). Voraussetzungen: LinkedIn-App mit Produkt '
+                . '„Share on LinkedIn“ und Scope r_organization_social (linkedin.com/developers -> App -> Produkte), '
+                . 'frischer OAuth2-Token (gültig 60 Tage), und du musst Admin der Organisation ' . 'urn:li:organization:<ID> sein. '
+                . 'Originalfehler: ' . mb_substr($msg, 0, 300);
+        }
+        return $msg;
     }
 }
