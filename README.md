@@ -97,6 +97,30 @@ Layout/Theme lassen sich auch per URL überschreiben: `embed.php?token=…&layou
 - Rohdaten der API-Antworten liegen in `items.raw` (JSON) — eigene Auswertungen möglich.
 - SQLite statt MySQL nur für lokale Tests: in `config.php` `driver => 'sqlite'` + `dsn => 'sqlite:…'`.
 
+## Troubleshooting
+
+- **500 bei install.php / `PDOException 1064 near '?'` in Db.php**: behoben — MySQL erlaubt bei
+  `SHOW TABLES LIKE` keine Platzhalter; ab diesem Commit wird gequotet.
+- **DocumentRoot**: Idealerweise zeigen die Subdomain-Einstellungen (z. B. Plesk) direkt auf **`public/`**.
+  Läuft das Repo selbst als DocumentRoot, muss `AllowOverride All` aktiv sein, damit die Root-`.htaccess`
+  `src/`, `sql/`, `config.php` sperrt. Aufruf dann trotzdem `https://…/install.php` (ohne `/public/`).
+- **check.php meldet „Session-Speicher nicht beschreibbar“**: Auf Debian/Ubuntu ist
+  `/var/lib/php/sessions` mit `1733 root:root` der Normalzustand — PHP darf dort trotzdem
+  Session-Dateien anlegen (Check testet das per echtem Datei-Anlegen, nicht per `is_writable`).
+  Falls es wirklich nicht geht:
+  `sudo chgrp www-data /var/lib/php/sessions && sudo chmod 1733 /var/lib/php/sessions`
+  oder per `.user.ini` im DocumentRoot: `session.save_path=/home/DEINUSER/tmp/sessions`
+  (Verzeichnis anlegen und dem Webserver-User übereignen). Die App fällt automatisch auf das
+  System-Tempverzeichnis zurück, wenn der Pfad nicht beschreibbar ist.
+- **„config.php fehlt“ / leere Seite**: `config.sample.php` nach `config.php` kopieren, DB-Zugang eintragen.
+- **Admin-Login leitet immer auf install.php um / „DB-Aufbau fehlt“**: `https://feed.example.com/install.php`
+  aufrufen — legt Schema + Admin-Konto an. Datei danach löschen.
+- **Widget zeigt „widget not found“**: Token falsch kopiert oder Widget gelöscht — im Admin unter Widgets
+  den aktuellen Token/Snippet kopieren. check.php zeigt, ob das Schema steht.
+- **Feeds melden Fehler**: Token/Kennung in den Admin-Einstellungen prüfen; in check.php muss
+  „Ausgehende HTTPS-Verbindung“ OK sein (sonst blockiert eine Firewall die API-Abrufe).
+- **Cron liefert 401**: `cron_key` in config.php bzw. Admin-Einstellungen gesetzt? Aufruf: `cron.php?key=DEIN_CRON_KEY`.
+
 ## Entwicklung / Tests
 
 ```

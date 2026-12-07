@@ -68,8 +68,9 @@ final class Db
             $st->execute([$table]);
             return (bool)$st->fetch();
         }
-        $st = self::pdo()->prepare('SHOW TABLES LIKE ?');
-        $st->execute([$table]);
+        // MySQL erlaubt bei SHOW TABLES LIKE keine gebundenen Parameter (?) —
+        // Wert deshalb per quote() inline einbauen (PDOException 1064 sonst).
+        $st = self::pdo()->query('SHOW TABLES LIKE ' . self::pdo()->quote($table));
         return (bool)$st->fetch();
     }
 }

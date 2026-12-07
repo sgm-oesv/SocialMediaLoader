@@ -83,8 +83,8 @@ if (!is_file($configFile)) {
                     $q->execute([$t]);
                     $exists = (bool)$q->fetch();
                 } else {
-                    $q = $pdo->prepare('SHOW TABLES LIKE ?');
-                    $q->execute([$t]);
+                    // MySQL: SHOW TABLES LIKE erlaubt keine Platzhalter (?) — quoten
+                    $q = $pdo->query('SHOW TABLES LIKE ' . $pdo->quote($t));
                     $exists = (bool)$q->fetch();
                 }
                 if (!$exists) {
