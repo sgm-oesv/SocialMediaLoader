@@ -56,9 +56,10 @@ final class LinkedIn implements Fetcher
         }
 
         // Primär: ugcPosts (braucht r_organization_social). Bei 403 Fallback auf älteres /shares.
-        // WICHTIG: "authors" erwartet List(<urn>) als Ganzes URL-kodiert — ein nacktes
-        // urn:li:organization:... liefert 403 "Field Value validation failed ... [/authors]".
-        $authors = rawurlencode('List(' . $urn . ')');
+        // WICHTIG: "authors" erwartet List(<urn>) mit LITERALEN Klammern, nur das URN kodiert —
+        // also List(urn%3Ali%3Aorganization%3A...) NICHT List%28...%29 (sonst 403 "Field Value
+        // validation failed ... [/authors]"; Doku: Klammern in Params NICHT encoden).
+        $authors = 'List(' . rawurlencode($urn) . ')';
         $err = null;
         try {
             $data = Http::getJson("$api/ugcPosts?q=authors&authors=$authors&count=25", $headers);
@@ -98,8 +99,8 @@ final class LinkedIn implements Fetcher
     private static function hint(string $msg): string
     {
         if (str_contains($msg, 'Field Value validation failed') || str_contains($msg, '[/authors]')) {
-            return 'LinkedIn: Parameter „authors“ muss als List(urn:li:…) übergeben werden (URL-kodiert), '
-                . 'nicht als nacktes urn:li:…. Bitte App aktualisieren (git pull). '
+            return 'LinkedIn: Parameter „authors“ muss als List(urn%3Ali%3A…) mit LITERALEN Klammern übergeben werden '
+                . '(nicht List%28…%29, nicht nacktes urn:li:…). Bitte App aktualisieren (git pull). '
                 . 'Originalfehler: ' . mb_substr($msg, 0, 300);
         }
         if (str_contains($msg, '403') || str_contains($msg, 'ACCESS_DENIED')) {
