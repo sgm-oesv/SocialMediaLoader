@@ -183,12 +183,39 @@ final class FeedService
         }
         $limit = max(1, min(50, $limit ?? (int)$widget['items_per_page']));
         $in = rtrim(str_repeat('?,', count($feedIds)), ',');
-        $sql = "SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
-            . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit";
-        $st = $pdo->prepare($sql);
-        $st->execute($feedIds);
+        $weights = Settings::weights();
+        $totalW = array_sum($weights);
+        if ($totalW > 0) {
+            // Gewichtete Auswahl: pro Netzwerk Quota = limit * gewicht / summe, dann nach Datum mischen.
+            $stF = $pdo->prepare("SELECT id, network FROM feeds WHERE id IN ($in) AND enabled = 1");
+            $stF->execute($feedIds);
+            $byNet = [];
+            foreach ($stF->fetchAll() as $f) {
+                $byNet[(string)$f['network']][] = (int)$f['id'];
+            }
+            $picked = [];
+            foreach ($byNet as $net => $ids) {
+                $quota = (int)round($limit * ($weights[$net] ?? 0) / $totalW);
+                if ($quota <= 0) {
+                    continue;
+                }
+                $inN = rtrim(str_repeat('?,', count($ids)), ',');
+                $st = $pdo->prepare("SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
+                    . "WHERE i.feed_id IN ($inN) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit");
+                $st->execute($ids);
+                $picked = array_merge($picked, array_slice($st->fetchAll(), 0, $quota));
+            }
+            usort($picked, static fn($a, $b) => [$b['published_at'], $b['id']] <=> [$a['published_at'], $a['id']]);
+            $rows = array_slice($picked, 0, $limit);
+        } else {
+            $sql = "SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
+                . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit";
+            $st = $pdo->prepare($sql);
+            $st->execute($feedIds);
+            $rows = $st->fetchAll();
+        }
         $out = [];
-        foreach ($st->fetchAll() as $r) {
+        foreach ($rows as $r) {
             $out[] = [
                 'id'            => (int)$r['id'],
                 'network'       => (string)$r['network'],

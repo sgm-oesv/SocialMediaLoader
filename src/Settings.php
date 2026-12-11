@@ -52,4 +52,21 @@ final class Settings
         $c = strtolower((string)self::get('button_color', smf_config()['button_color'] ?? '#00aada'));
         return preg_match('/^#[0-9a-f]{6}$/', $c) ? $c : '#00aada';
     }
+
+    /** Kanal-Gewichtung in % (0-100) pro Netzwerk; leer/alle 0 = gleichmäßige Verteilung. @return array<string,int> */
+    public static function weights(): array
+    {
+        $w = self::get('network_weights', []);
+        if (!is_array($w)) {
+            return [];
+        }
+        $out = [];
+        foreach (FeedService::networks() as $n) {
+            $v = (int)($w[$n] ?? 0);
+            if ($v > 0) {
+                $out[$n] = min(100, $v);
+            }
+        }
+        return $out;
+    }
 }

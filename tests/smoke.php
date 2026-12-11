@@ -250,6 +250,15 @@ try {
     check('YouTube-Item hat Thumbnail (image_url)', $ytItem && str_contains($ytItem['image_url'], 'ytimg.com'));
     check('YouTube-Item hat Permalink', $ytItem && str_contains($ytItem['permalink'], 'youtube.com/watch'));
 
+    // Kanal-Gewichtung: linkedin 100 %, Rest 0 -> nur LinkedIn-Item; leer -> alle 6
+    SMF\Settings::set('network_weights', ['linkedin' => 100]);
+    $wRow = SMF\Db::pdo()->query('SELECT * FROM widgets')->fetch();
+    $wItems = SMF\FeedService::widgetItems($wRow);
+    check('Gewichtung: 100% LinkedIn -> nur LinkedIn-Item', count($wItems) === 1 && $wItems[0]['network'] === 'linkedin');
+    SMF\Settings::set('network_weights', []);
+    $wItems2 = SMF\FeedService::widgetItems($wRow);
+    check('Gewichtung: leer -> gleichmäßig, alle 6 Items', count($wItems2) === 6);
+
     [$s] = http('GET', "$app/cron.php?key=falsch");
     check('cron mit falschem Key -> 401', $s === 401);
     [$s, $b] = http('GET', "$app/cron.php?key=testkey");
