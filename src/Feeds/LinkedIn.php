@@ -56,9 +56,12 @@ final class LinkedIn implements Fetcher
         }
 
         // Primär: ugcPosts (braucht r_organization_social). Bei 403 Fallback auf älteres /shares.
+        // WICHTIG: "authors" erwartet List(<urn>) als Ganzes URL-kodiert — ein nacktes
+        // urn:li:organization:... liefert 403 "Field Value validation failed ... [/authors]".
+        $authors = rawurlencode('List(' . $urn . ')');
         $err = null;
         try {
-            $data = Http::getJson("$api/ugcPosts?q=authors&authors=" . rawurlencode($urn) . '&count=25', $headers);
+            $data = Http::getJson("$api/ugcPosts?q=authors&authors=$authors&count=25", $headers);
         } catch (\Throwable $e) {
             $err = $e;
             try {
@@ -94,6 +97,11 @@ final class LinkedIn implements Fetcher
     /** LinkedIn-403 in eine verständliche, handlungsleitende Meldung übersetzen. */
     private static function hint(string $msg): string
     {
+        if (str_contains($msg, 'Field Value validation failed') || str_contains($msg, '[/authors]')) {
+            return 'LinkedIn: Parameter „authors“ muss als List(urn:li:…) übergeben werden (URL-kodiert), '
+                . 'nicht als nacktes urn:li:…. Bitte App aktualisieren (git pull). '
+                . 'Originalfehler: ' . mb_substr($msg, 0, 300);
+        }
         if (str_contains($msg, '403') || str_contains($msg, 'ACCESS_DENIED')) {
             return 'LinkedIn verweigert den Zugriff (403 ACCESS_DENIED). Voraussetzungen: LinkedIn-App mit Produkt '
                 . '„Share on LinkedIn“ und Scope r_organization_social (linkedin.com/developers -> App -> Produkte), '
