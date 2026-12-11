@@ -1,1 +1,1 @@
-{"elements":[{"id":"urn:li:share:777","created":{"time":1733400000000},"specificContent":{"com.linkedin.ugc.ShareContent":{"shareCommentary":{"text":"LinkedIn Smoke Post"}}}}]}
+{"elements":[{"id":"urn:li:share:777","created":{"time":1733400000000},"specificContent":{"com.linkedin.ugc.ShareContent":{"shareCommentary":{"text":"LinkedIn Smoke Post"},"shareMediaCategory":"IMAGE","media":[{"id":"urn:li:digitalmediaAsset:C5000AQHsmoke","originalUrl":"https://media.licdn.com/dms/image/v2/C5000AQHsmoke/smoke.jpg"}]}}}}]}

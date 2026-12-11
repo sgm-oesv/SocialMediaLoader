@@ -150,6 +150,8 @@ try {
     $liItems = (new SMF\Feeds\LinkedIn())->fetch('42', ['api' => "http://127.0.0.1:$fixturePort/liorg403", 'access_token' => 'TEST']);
     check('LinkedIn: 403 bei /organizations wird toleriert, ugcPosts geladen, Fallback-Name',
         count($liItems) >= 1 && str_contains((string)$liItems[0]['author_name'], 'LinkedIn 42'));
+    check('LinkedIn: Bild aus media[].originalUrl übernommen',
+        count($liItems) >= 1 && str_contains((string)$liItems[0]['image_url'], 'media.licdn.com'));
 
     // LinkedIn: ugcPosts 403 UND shares 403 -> verständliche Fehlermeldung mit Rechte-Hinweis
     try {

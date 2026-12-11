@@ -78,6 +78,15 @@ final class LinkedIn implements Fetcher
             // ugcPosts- und shares-Formulierungen abdecken:
             $text = $el['specificContent']['com.linkedin.ugc.ShareContent']['shareCommentary']['text']
                 ?? ($el['text']['text'] ?? '');
+            // Bild: ugcPosts liefert Bilder in media[] als originalUrl (media.licdn.com),
+            // Fallback erster Thumbnail (z. B. bei Videos/Artikeln ohne originalUrl).
+            $media = $el['specificContent']['com.linkedin.ugc.ShareContent']['media']
+                ?? ($el['media'] ?? []);
+            $img = '';
+            foreach ((array)$media as $m) {
+                if (!empty($m['originalUrl'])) { $img = (string)$m['originalUrl']; break; }
+                if (!empty($m['thumbnails'][0]['image'])) { $img = (string)$m['thumbnails'][0]['image']; break; }
+            }
             $ts = isset($el['created']['time']) ? gmdate('Y-m-d H:i:s', (int)($el['created']['time'] / 1000)) : gmdate('Y-m-d H:i:s');
             $items[] = [
                 'external_id'   => $id,
@@ -86,7 +95,7 @@ final class LinkedIn implements Fetcher
                 'author_avatar' => '',
                 'content'       => (string)$text,
                 'permalink'     => $id !== '' ? 'https://www.linkedin.com/feed/update/' . rawurlencode($id) . '/' : '',
-                'image_url'     => '',
+                'image_url'     => $img,
                 'published_at'  => $ts,
                 'likes'         => 0,
                 'raw'           => (string)json_encode($el, JSON_UNESCAPED_UNICODE),
