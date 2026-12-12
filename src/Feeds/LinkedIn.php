@@ -78,15 +78,9 @@ final class LinkedIn implements Fetcher
             // ugcPosts- und shares-Formulierungen abdecken:
             $text = $el['specificContent']['com.linkedin.ugc.ShareContent']['shareCommentary']['text']
                 ?? ($el['text']['text'] ?? '');
-            // Bild: ugcPosts liefert Bilder in media[] als originalUrl (media.licdn.com),
-            // Fallback erster Thumbnail (z. B. bei Videos/Artikeln ohne originalUrl).
-            $media = $el['specificContent']['com.linkedin.ugc.ShareContent']['media']
-                ?? ($el['media'] ?? []);
-            $img = '';
-            foreach ((array)$media as $m) {
-                if (!empty($m['originalUrl'])) { $img = (string)$m['originalUrl']; break; }
-                if (!empty($m['thumbnails'][0]['image'])) { $img = (string)$m['thumbnails'][0]['image']; break; }
-            }
+            // Bild: rekursiv in ShareContent/Share nach originalUrl bzw. thumbnails[].image suchen
+            // (media.licdn.com; deckt Image-, Video-, Artikel- und Legacy-Share-Formate ab).
+            $img = self::findImage($el['specificContent']['com.linkedin.ugc.ShareContent'] ?? $el);
             $ts = isset($el['created']['time']) ? gmdate('Y-m-d H:i:s', (int)($el['created']['time'] / 1000)) : gmdate('Y-m-d H:i:s');
             $items[] = [
                 'external_id'   => $id,
@@ -102,6 +96,31 @@ final class LinkedIn implements Fetcher
             ];
         }
         return $items;
+    }
+
+    /** Erste http(s)-Bild-URL in einem JSON-Knoten (originalUrl oder thumbnails[].image), rekursiv. */
+    private static function findImage(array $node): string
+    {
+        if (!empty($node['originalUrl']) && is_string($node['originalUrl']) && preg_match('#^https?://#i', $node['originalUrl'])) {
+            return (string)$node['originalUrl'];
+        }
+        if (!empty($node['thumbnails']) && is_array($node['thumbnails'])) {
+            foreach ($node['thumbnails'] as $t) {
+                if (!empty($t['image']) && preg_match('#^https?://#i', (string)$t['image'])) {
+                    return (string)$t['image'];
+                }
+            }
+        }
+        foreach ($node as $k => $v) {
+            if ($k === 'originalUrl' || $k === 'thumbnails' || !is_array($v)) {
+                continue;
+            }
+            $found = self::findImage($v);
+            if ($found !== '') {
+                return $found;
+            }
+        }
+        return '';
     }
 
     /** LinkedIn-403 in eine verständliche, handlungsleitende Meldung übersetzen. */

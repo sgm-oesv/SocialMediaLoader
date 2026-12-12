@@ -175,13 +175,16 @@
         var bc = data.widget && data.widget.button_color;
         if (bc && /^#[0-9a-fA-F]{6}$/.test(bc)) box.style.setProperty('--accent', bc);
         var wrap = el('div', 'smf-items');
+        var items = data.items || [];
+        var n = items.length;
         var socials = (data.widget && data.widget.socials) || [];
-        (data.items || []).forEach(function (it, idx) {
-            if (idx === 1 && socials.length) wrap.appendChild(renderSocial(socials)); // 2. Stelle
+        items.forEach(function (it, idx) {
+            if (idx === 1 && n >= 2 && socials.length) wrap.appendChild(renderSocial(socials)); // 2. Stelle
+            if (idx === n - 2 && n >= 4 && socials.length) wrap.appendChild(renderSocial(socials)); // vor-vorletzte Stelle
             wrap.appendChild(renderItem(it));
         });
-        if ((data.items || []).length === 1 && socials.length) wrap.appendChild(renderSocial(socials));
-        if (!(data.items || []).length) wrap.appendChild(el('p', 'smf-empty', 'Zurzeit keine Beiträge.'));
+        if (n === 1 && socials.length) wrap.appendChild(renderSocial(socials));
+        if (!items.length) wrap.appendChild(el('p', 'smf-empty', 'Zurzeit keine Beiträge.'));
         box.appendChild(wrap);
 
         if (window.SMF) {

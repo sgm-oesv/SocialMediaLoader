@@ -164,6 +164,7 @@ try {
     // LinkedIn: ugcPosts 403, aber /shares klappt -> Fallback liefert Items
     $shares = (new SMF\Feeds\LinkedIn())->fetch('42', ['api' => "http://127.0.0.1:$fixturePort/lishares", 'access_token' => 'TEST']);
     check('LinkedIn: Fallback auf /shares liefert Items', count($shares) >= 1 && str_contains((string)$shares[0]['content'], 'Share Fallback'));
+    check('LinkedIn: Bild via thumbnails[].image (Legacy-Share-Format)', count($shares) >= 1 && str_contains((string)$shares[0]['image_url'], 'media.licdn.com'));
 
     // LinkedIn: Personen-Kennung urn:li:person:... wird durchgereicht
     $person = (new SMF\Feeds\LinkedIn())->fetch('urn:li:person:abc123', ['api' => "http://127.0.0.1:$fixturePort/li", 'access_token' => 'TEST']);
@@ -269,7 +270,8 @@ try {
     $d4 = json_decode($b, true);
     check('feed.php: socials im Payload (2 Kanäle)', count($d4['widget']['socials'] ?? []) === 2);
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
-    check('embed.php: „Folge uns …“-Karte mit 2 Icon-Links', str_contains($b, 'Folge uns') && substr_count($b, 'smf-social-link') === 2 && str_contains($b, 'linkedin.com/company/86456647'));
+    check('embed.php: „Folge uns …“-Karten mit Icon-Links', str_contains($b, 'Folge uns') && substr_count($b, 'smf-social-link') === 4 && str_contains($b, 'linkedin.com/company/86456647'));
+    check('embed.php: Folge-uns-Karte 2× (2. Stelle + vor-vorletzte Stelle)', substr_count($b, 'smf-social-card') === 2);
     $p1 = strpos($b, '<article');
     $pEnd1 = strpos($b, '</article>');
     $pSoc = strpos($b, 'smf-social-card');

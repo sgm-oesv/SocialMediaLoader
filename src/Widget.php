@@ -114,10 +114,14 @@ final class Widget
         $showNet    = (int)($widget['show_network'] ?? 1);
         $labels = FeedService::networkLabels();
         $out = '';
+        $n = count($items);
         $i = 0;
         foreach ($items as $it) {
-            // „Folge uns …“-Karte an 2. Stelle (nach der ersten Beitragskarte)
-            if ($i === 1) {
+            // „Folge uns …“-Karte an 2. Stelle (nach der ersten Beitragskarte) und als vor-vorletztes Element
+            if ($i === 1 && $n >= 2) {
+                $out .= self::socialCardHtml();
+            }
+            if ($i === $n - 2 && $n >= 4) {
                 $out .= self::socialCardHtml();
             }
             $i++;
@@ -159,7 +163,7 @@ final class Widget
                 . ($showLikes && $it['likes'] > 0 ? ' <span class="smf-likes">♥ ' . (int)$it['likes'] . '</span>' : '')
                 . '</footer></article>';
         }
-        if (count($items) === 1) {
+        if ($n === 1) {
             $out .= self::socialCardHtml();
         }
         return $out;
