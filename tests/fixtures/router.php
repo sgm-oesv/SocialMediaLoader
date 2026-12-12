@@ -6,6 +6,7 @@ if (str_contains($p, 'youtube'))            { $f = 'youtube.xml'; $ct = 'applica
 elseif (str_contains($p, 'vimeo'))          { $f = 'vimeo.xml'; $ct = 'application/rss+xml'; }
 elseif (str_contains($p, 'by/username'))    { $f = 'twitter_user.json'; $ct = 'application/json'; }
 elseif (str_contains($p, '/tweets'))        { $f = 'twitter_tweets.json'; $ct = 'application/json'; }
+elseif (str_contains($p, '/fberr/'))        { http_response_code(400); header('Content-Type: application/json'); exit('{"error":{"message":"API access deactivated. To reactivate, go to the My Apps page to unarchive it.","type":"OAuthException","code":200,"error_subcode":5258004}}'); }
 elseif (str_contains($p, '/fb/'))           { $f = 'fb.json'; $ct = 'application/json'; }
 elseif (str_contains($p, '/ig/'))           { $f = 'ig.json'; $ct = 'application/json'; }
 elseif (str_contains($p, '/li403/ugcPosts') || str_contains($p, '/lishares/ugcPosts')) { http_response_code(403); header('Content-Type: application/json'); exit('{"status":403,"serviceErrorCode":100,"code":"ACCESS_DENIED","message":"Not enough permissions to access: ugcPosts.FINDER-authors.NO_VERSION"}'); }

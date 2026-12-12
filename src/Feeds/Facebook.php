@@ -25,7 +25,11 @@ final class Facebook implements Fetcher
         $url = "$graph/" . rawurlencode($identifier)
             . '/feed?fields=id,message,created_time,permalink_url,full_picture,from{name,picture{url}},likes.summary(true)'
             . '&limit=25&access_token=' . rawurlencode($token);
-        $data = Http::getJson($url);
+        try {
+            $data = Http::getJson($url);
+        } catch (\Throwable $e) {
+            throw new \RuntimeException(self::hint($e->getMessage()));
+        }
 
         $items = [];
         foreach (($data['data'] ?? []) as $p) {
@@ -43,5 +47,21 @@ final class Facebook implements Fetcher
             ];
         }
         return $items;
+    }
+
+    /** Facebook-Fehler in handlungsleitende Meldungen übersetzen. */
+    private static function hint(string $msg): string
+    {
+        if (str_contains($msg, 'API access deactivated') || str_contains($msg, 'unarchive') || str_contains($msg, '5258004')) {
+            return 'Facebook: App ist bei Meta archiviert/deaktiviert („API access deactivated“, code 200/5258004). '
+                . 'Fix: developers.facebook.com -> My Apps -> App -> „Unarchive“/Zugriff wiederherstellen, danach NEUEN Page Access Token holen '
+                . '(Graph Explorer /me/accounts, Permissions pages_show_list, pages_read_engagement, pages_read_content) '
+                . 'und in Admin -> Einstellungen -> Facebook eintragen. Originalfehler: ' . mb_substr($msg, 0, 300);
+        }
+        if (str_contains($msg, '"code":190') || str_contains($msg, 'OAuthException')) {
+            return 'Facebook: Token ungültig oder abgelaufen (OAuthException 190) — neuen Page Access Token holen und in '
+                . 'Admin -> Einstellungen -> Facebook eintragen. Originalfehler: ' . mb_substr($msg, 0, 300);
+        }
+        return $msg;
     }
 }

@@ -166,6 +166,14 @@ try {
     check('LinkedIn: Fallback auf /shares liefert Items', count($shares) >= 1 && str_contains((string)$shares[0]['content'], 'Share Fallback'));
     check('LinkedIn: Bild via thumbnails[].image (Legacy-Share-Format)', count($shares) >= 1 && str_contains((string)$shares[0]['image_url'], 'media.licdn.com'));
 
+    // Facebook: archivierte App (code 200/5258004) -> handlungsleitender Hinweis
+    try {
+        (new SMF\Feeds\Facebook())->fetch('smokepage', ['graph' => "http://127.0.0.1:$fixturePort/fberr", 'access_token' => 'TEST']);
+        check('Facebook: archivierte App -> Hinweis mit Unarchive', false);
+    } catch (Throwable $e) {
+        check('Facebook: archivierte App -> Hinweis mit Unarchive', str_contains($e->getMessage(), 'unarchive'));
+    }
+
     // LinkedIn: Personen-Kennung urn:li:person:... wird durchgereicht
     $person = (new SMF\Feeds\LinkedIn())->fetch('urn:li:person:abc123', ['api' => "http://127.0.0.1:$fixturePort/li", 'access_token' => 'TEST']);
     check('LinkedIn: Personen-URN (urn:li:person:...) unterstützt', count($person) >= 1);
