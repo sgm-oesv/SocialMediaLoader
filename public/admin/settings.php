@@ -106,7 +106,7 @@ $labels = FeedService::networkLabels();
     <?php endforeach; ?>
     </table>
     <h3>Kanal-Gewichtung (%)</h3>
-    <p class="muted">Aufteilung der Posts im Widget nach Kanal: Anteil in % (0&ndash;100), die Summe wird auf 100&nbsp;% normiert. Alle 0 = gleichm&auml;&szlig;ige Verteilung (bisheriges Verhalten). Beispiel: LinkedIn zu dominant &rarr; z.&nbsp;B. YouTube 40, Instagram 30, LinkedIn 10, Rest 0.</p>
+    <p class="muted">Aufteilung der Posts im Widget nach Kanal: Anteil in % (0&ndash;100). Jeder Kanal mit Beitr&auml;gen bekommt <strong>mindestens 1 Post</strong>, der Rest wird nach % verteilt; alle 0 = gleichm&auml;&szlig;ig. Kanal ganz ausblenden: Feed deaktivieren. Beispiel: LinkedIn zu dominant &rarr; YouTube 40, Instagram 30, LinkedIn 10.</p>
     <table>
     <tr><th>Kanal</th><th>Anteil (%)</th></tr>
     <?php $wAll = Settings::get('network_weights', []); if (!is_array($wAll)) { $wAll = []; } foreach (FeedService::networks() as $n): ?>

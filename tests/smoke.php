@@ -250,11 +250,14 @@ try {
     check('YouTube-Item hat Thumbnail (image_url)', $ytItem && str_contains($ytItem['image_url'], 'ytimg.com'));
     check('YouTube-Item hat Permalink', $ytItem && str_contains($ytItem['permalink'], 'youtube.com/watch'));
 
-    // Kanal-Gewichtung: linkedin 100 %, Rest 0 -> nur LinkedIn-Item; leer -> alle 6
+    // Kanal-Gewichtung: Mindestrepräsentanz — trotz 100% LinkedIn taucht jeder Kanal auf
     SMF\Settings::set('network_weights', ['linkedin' => 100]);
     $wRow = SMF\Db::pdo()->query('SELECT * FROM widgets')->fetch();
     $wItems = SMF\FeedService::widgetItems($wRow);
-    check('Gewichtung: 100% LinkedIn -> nur LinkedIn-Item', count($wItems) === 1 && $wItems[0]['network'] === 'linkedin');
+    $nets = array_unique(array_column($wItems, 'network'));
+    check('Gewichtung: 100% LinkedIn -> alle 6 Kanäle vertreten (mind. 1 Item)', count($wItems) === 6 && count($nets) === 6 && in_array('linkedin', $nets, true));
+    $wItemsL2 = SMF\FeedService::widgetItems($wRow, 2);
+    check('Gewichtung: limit 2 < Kanalanzahl -> global Neuestes (2 Items)', count($wItemsL2) === 2);
     SMF\Settings::set('network_weights', []);
     $wItems2 = SMF\FeedService::widgetItems($wRow);
     check('Gewichtung: leer -> gleichmäßig, alle 6 Items', count($wItems2) === 6);

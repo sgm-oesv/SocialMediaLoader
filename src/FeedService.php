@@ -186,27 +186,55 @@ final class FeedService
         $weights = Settings::weights();
         $totalW = array_sum($weights);
         if ($totalW > 0) {
-            // Gewichtete Auswahl: pro Netzwerk Quota = limit * gewicht / summe, dann nach Datum mischen.
+            // Gewichtete Auswahl MIT Mindestrepräsentanz: jeder Kanal mit Items bekommt
+            // mindestens 1 Item (sofern limit >= Kanalanzahl), der Rest wird nach % verteilt.
+            // Kanal komplett ausblenden -> Feed deaktivieren, nicht Gewicht 0.
             $stF = $pdo->prepare("SELECT id, network FROM feeds WHERE id IN ($in) AND enabled = 1");
             $stF->execute($feedIds);
             $byNet = [];
             foreach ($stF->fetchAll() as $f) {
                 $byNet[(string)$f['network']][] = (int)$f['id'];
             }
-            $picked = [];
+            $netRows = [];
             foreach ($byNet as $net => $ids) {
-                $quota = (int)round($limit * ($weights[$net] ?? 0) / $totalW);
-                if ($quota <= 0) {
-                    continue;
-                }
                 $inN = rtrim(str_repeat('?,', count($ids)), ',');
                 $st = $pdo->prepare("SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
                     . "WHERE i.feed_id IN ($inN) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit");
                 $st->execute($ids);
-                $picked = array_merge($picked, array_slice($st->fetchAll(), 0, $quota));
+                $rowsN = $st->fetchAll();
+                if ($rowsN) {
+                    $netRows[$net] = $rowsN;
+                }
             }
-            usort($picked, static fn($a, $b) => [$b['published_at'], $b['id']] <=> [$a['published_at'], $a['id']]);
-            $rows = array_slice($picked, 0, $limit);
+            if (count($netRows) > $limit) {
+                // mehr Kanäle als Plätze -> global Neuestes
+                $st = $pdo->prepare("SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
+                    . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit");
+                $st->execute($feedIds);
+                $rows = $st->fetchAll();
+            } else {
+                $rest = $limit - count($netRows);
+                $picked = [];
+                foreach ($netRows as $net => $rowsN) {
+                    $extra = (int)floor($rest * ($weights[$net] ?? 0) / $totalW);
+                    $picked = array_merge($picked, array_slice($rowsN, 0, 1 + $extra));
+                }
+                usort($picked, static fn($a, $b) => [$b['published_at'], $b['id']] <=> [$a['published_at'], $a['id']]);
+                $rows = array_slice($picked, 0, $limit);
+                // Auffüllen (Rundung / zu wenige Items): global Neuestes nachziehen
+                if (count($rows) < $limit) {
+                    $st = $pdo->prepare("SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
+                        . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit");
+                    $st->execute($feedIds);
+                    $have = array_map('intval', array_column($rows, 'id'));
+                    foreach ($st->fetchAll() as $r) {
+                        if (count($rows) >= $limit) { break; }
+                        if (!in_array((int)$r['id'], $have, true)) { $rows[] = $r; }
+                    }
+                    usort($rows, static fn($a, $b) => [$b['published_at'], $b['id']] <=> [$a['published_at'], $a['id']]);
+                    $rows = array_slice($rows, 0, $limit);
+                }
+            }
         } else {
             $sql = "SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
                 . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit";
