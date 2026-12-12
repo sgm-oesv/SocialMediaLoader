@@ -58,6 +58,13 @@ final class Facebook implements Fetcher
                 . '(Graph Explorer /me/accounts, Permissions pages_show_list, pages_read_engagement, pages_read_content) '
                 . 'und in Admin -> Einstellungen -> Facebook eintragen. Originalfehler: ' . mb_substr($msg, 0, 300);
         }
+        if (str_contains($msg, '(#100)') || str_contains($msg, 'pages_read_engagement') || str_contains($msg, 'Page Public Content Access') || str_contains($msg, 'Page Public Metadata Access')) {
+            return 'Facebook: (#100) — der App fehlen die Permission „pages_read_engagement“ bzw. das Feature „Page Public Content Access“ '
+                . '(erfordert App Review + Business Verification). Fix: developers.facebook.com -> App -> App Review -> '
+                . '„pages_read_engagement“ (ggf. auch „pages_read_content“) beantragen, App in den Live-Modus stellen, '
+                . 'NEUEN Page Access Token mit diesen Permissions holen (Graph Explorer /me/accounts) und in Admin -> Einstellungen -> Facebook eintragen. '
+                . 'Alternative ohne Review: RSS-Bridge (RSS.app/FetchRSS) der öffentlichen Seite. Originalfehler: ' . mb_substr($msg, 0, 300);
+        }
         if (str_contains($msg, '"code":190') || str_contains($msg, 'OAuthException')) {
             return 'Facebook: Token ungültig oder abgelaufen (OAuthException 190) — neuen Page Access Token holen und in '
                 . 'Admin -> Einstellungen -> Facebook eintragen. Originalfehler: ' . mb_substr($msg, 0, 300);

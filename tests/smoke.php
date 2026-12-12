@@ -173,6 +173,13 @@ try {
     } catch (Throwable $e) {
         check('Facebook: archivierte App -> Hinweis mit Unarchive', str_contains($e->getMessage(), 'unarchive'));
     }
+    // Facebook: fehlende Permission (#100 pages_read_engagement / Page Public Content Access) -> Hinweis mit App Review
+    try {
+        (new SMF\Feeds\Facebook())->fetch('smokepage', ['graph' => "http://127.0.0.1:$fixturePort/fbperm", 'access_token' => 'TEST']);
+        check('Facebook: #100 fehlende Permission -> Hinweis App Review', false);
+    } catch (Throwable $e) {
+        check('Facebook: #100 fehlende Permission -> Hinweis App Review', str_contains($e->getMessage(), 'App Review'));
+    }
 
     // LinkedIn: Personen-Kennung urn:li:person:... wird durchgereicht
     $person = (new SMF\Feeds\LinkedIn())->fetch('urn:li:person:abc123', ['api' => "http://127.0.0.1:$fixturePort/li", 'access_token' => 'TEST']);
