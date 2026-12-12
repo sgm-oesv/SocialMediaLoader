@@ -69,4 +69,18 @@ final class Settings
         }
         return $out;
     }
+
+    /** Konfigurierte Social-Media-Links pro Kanal (nur Kanäle mit gültiger http(s)-URL). @return list<array{network:string,label:string,url:string}> */
+    public static function socials(): array
+    {
+        $out = [];
+        $labels = FeedService::networkLabels();
+        foreach (FeedService::networks() as $n) {
+            $url = trim((string)(FeedService::networkConfig($n)['social_url'] ?? ''));
+            if (preg_match('#^https?://#i', $url)) {
+                $out[] = ['network' => $n, 'label' => $labels[$n] ?? $n, 'url' => $url];
+            }
+        }
+        return $out;
+    }
 }

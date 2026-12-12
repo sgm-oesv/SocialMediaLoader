@@ -262,6 +262,24 @@ try {
     $wItems2 = SMF\FeedService::widgetItems($wRow);
     check('Gewichtung: leer -> gleichmäßig, alle 6 Items', count($wItems2) === 6);
 
+    // Social-Media-Links: youtube + linkedin konfigurieren -> Payload, iframe-Karte an 2. Stelle, JS-Render
+    $ytCfg = SMF\FeedService::networkConfig('youtube'); $ytCfg['social_url'] = 'https://youtube.com/@smoke'; SMF\Settings::set('network.youtube', $ytCfg);
+    $liCfg = SMF\FeedService::networkConfig('linkedin'); $liCfg['social_url'] = 'https://www.linkedin.com/company/86456647'; SMF\Settings::set('network.linkedin', $liCfg);
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $d4 = json_decode($b, true);
+    check('feed.php: socials im Payload (2 Kanäle)', count($d4['widget']['socials'] ?? []) === 2);
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    check('embed.php: „Folge uns …“-Karte mit 2 Icon-Links', str_contains($b, 'Folge uns') && substr_count($b, 'smf-social-link') === 2 && str_contains($b, 'linkedin.com/company/86456647'));
+    $p1 = strpos($b, '<article');
+    $pEnd1 = strpos($b, '</article>');
+    $pSoc = strpos($b, 'smf-social-card');
+    $p2 = strpos($b, '<article', $p1 + 1);
+    check('embed.php: Social-Karte an 2. Stelle (nach erster Karte)', $p1 !== false && $pEnd1 !== false && $pSoc !== false && $p2 !== false && $pSoc > $pEnd1 && $pSoc < $p2);
+    [$s, $bj] = http('GET', "$app/widget.js");
+    check('widget.js: rendert Folge-uns-Karte', str_contains($bj, 'Folge uns') && str_contains($bj, 'smf-social-card'));
+    [$s, $bCss2] = http('GET', "$app/assets/widget.css");
+    check('widget.css: Social-Karten-Styles', str_contains($bCss2, '.smf-social-card') && str_contains($bCss2, '.smf-social-icons'));
+
     [$s] = http('GET', "$app/cron.php?key=falsch");
     check('cron mit falschem Key -> 401', $s === 401);
     [$s, $b] = http('GET', "$app/cron.php?key=testkey");

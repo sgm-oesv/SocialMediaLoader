@@ -38,6 +38,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $cfg[$field] = $val;
             }
         }
+        // Social-Media-Link pro Kanal (für „Folge uns …“-Karte im Widget); leer = entfernt
+        $soc = trim((string)($_POST["net_{$n}_social"] ?? ''));
+        if ($soc === '') {
+            unset($cfg['social_url']);
+        } elseif (preg_match('#^https?://#i', $soc)) {
+            $cfg['social_url'] = $soc;
+        }
         Settings::set('network.' . $n, $cfg);
     }
     AdminPage::flash('ok', 'Einstellungen gespeichert.');
@@ -103,6 +110,14 @@ $labels = FeedService::networkLabels();
             <td><input type="password" name="net_<?= Util::e($n) ?>_<?= Util::e($field) ?>" placeholder="neu setzen" autocomplete="off"></td>
         </tr>
         <?php endforeach; ?>
+    <?php endforeach; ?>
+    <tr><td colspan="3" class="muted"><strong>Social-Media-Links</strong> &mdash; für die „Folge uns …“-Karte im Widget; nur Kanäle mit hinterlegtem Link werden als Icon angezeigt (leer = entfernt)</td></tr>
+    <?php foreach (FeedService::networks() as $n): $soc = (string)(FeedService::networkConfig($n)['social_url'] ?? ''); ?>
+    <tr>
+        <td class="net-<?= Util::e($n) ?>"><strong><?= Util::e($labels[$n]) ?></strong></td>
+        <td class="muted">Profil-/Kanal-Seite</td>
+        <td><input type="url" name="net_<?= Util::e($n) ?>_social" placeholder="https://…" value="<?= Util::e($soc) ?>"></td>
+    </tr>
     <?php endforeach; ?>
     </table>
     <h3>Kanal-Gewichtung (%)</h3>

@@ -40,7 +40,42 @@
     }
 
     var NET_LABEL = { youtube: 'YouTube', vimeo: 'Vimeo', twitter: 'X/Twitter', facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn' };
+    var NET_BRAND = { youtube: '#FF0000', vimeo: '#1AB7EA', twitter: '#000000', facebook: '#1877F2', instagram: '#E1306C', linkedin: '#0A66C2' };
+    var NET_GLYPH = { vimeo: 'V', twitter: 'X', facebook: 'F', linkedin: 'in' };
     var MAX_TEXT = 140; // Text kompakt (~50 %), dann inline "mehr >>"
+
+    // Inline-SVG-Icon pro Kanal (nur whitelisted network-Keys, statisches SVG)
+    function iconSvg(network) {
+        var brand = NET_BRAND[network] || '#666666';
+        var glyph;
+        if (network === 'youtube') {
+            glyph = '<path d="M9.5 7.2v9.6l8.4-4.8z" fill="#fff"/>';
+        } else if (network === 'instagram') {
+            glyph = '<rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="#fff" stroke-width="1.8"/>'
+                + '<circle cx="12" cy="12" r="2.7" fill="none" stroke="#fff" stroke-width="1.8"/>'
+                + '<circle cx="16.1" cy="7.9" r="1.1" fill="#fff"/>';
+        } else {
+            var t = (NET_GLYPH[network] || '?').toUpperCase();
+            glyph = '<text x="12" y="16.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff" font-family="Arial,sans-serif">' + t + '</text>';
+        }
+        return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="' + brand + '"/>' + glyph + '</svg>';
+    }
+
+    // „Folge uns …“-Karte mit Icons der Kanäle, für die ein Social-Link hinterlegt ist
+    function renderSocial(socials) {
+        var art = el('article', 'smf-item smf-social-card');
+        art.appendChild(el('div', 'smf-social-title', 'Folge uns …'));
+        var row = el('div', 'smf-social-icons');
+        (socials || []).forEach(function (s) {
+            var a = link(s.url, 'smf-social-link');
+            a.title = s.label || s.network;
+            a.setAttribute('aria-label', s.label || s.network);
+            a.innerHTML = iconSvg(s.network);
+            row.appendChild(a);
+        });
+        art.appendChild(row);
+        return art;
+    }
 
     function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
     function el(tag, cls, text) {
@@ -140,7 +175,12 @@
         var bc = data.widget && data.widget.button_color;
         if (bc && /^#[0-9a-fA-F]{6}$/.test(bc)) box.style.setProperty('--accent', bc);
         var wrap = el('div', 'smf-items');
-        (data.items || []).forEach(function (it) { wrap.appendChild(renderItem(it)); });
+        var socials = (data.widget && data.widget.socials) || [];
+        (data.items || []).forEach(function (it, idx) {
+            if (idx === 1 && socials.length) wrap.appendChild(renderSocial(socials)); // 2. Stelle
+            wrap.appendChild(renderItem(it));
+        });
+        if ((data.items || []).length === 1 && socials.length) wrap.appendChild(renderSocial(socials));
         if (!(data.items || []).length) wrap.appendChild(el('p', 'smf-empty', 'Zurzeit keine Beiträge.'));
         box.appendChild(wrap);
 

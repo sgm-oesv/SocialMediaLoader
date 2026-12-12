@@ -23,9 +23,42 @@ final class Widget
                 'layout'       => (string)$widget['layout'],
                 'theme'        => (string)$widget['theme'],
                 'button_color' => Settings::buttonColor(),
+                'socials'      => Settings::socials(),
             ],
             'items' => FeedService::widgetItems($widget, $limit),
         ];
+    }
+
+    /** Inline-SVG-Icon pro Kanal (Brand-Farbe + Glyph; nur bekannte Netzwerk-Keys). */
+    private static function socialIcon(string $network): string
+    {
+        $brand = [
+            'youtube' => '#FF0000', 'vimeo' => '#1AB7EA', 'twitter' => '#000000',
+            'facebook' => '#1877F2', 'instagram' => '#E1306C', 'linkedin' => '#0A66C2',
+        ][$network] ?? '#666666';
+        $glyph = match ($network) {
+            'youtube'   => '<path d="M9.5 7.2v9.6l8.4-4.8z" fill="#fff"/>',
+            'instagram' => '<rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="2.7" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.1" cy="7.9" r="1.1" fill="#fff"/>',
+            default     => '<text x="12" y="16.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff" font-family="Arial,sans-serif">'
+                . strtoupper(['vimeo' => 'v', 'twitter' => 'x', 'facebook' => 'f', 'linkedin' => 'in'][$network] ?? '?') . '</text>',
+        };
+        return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="' . $brand . '"/>' . $glyph . '</svg>';
+    }
+
+    /** „Folge uns …“-Karte mit Icons der Kanäle, für die ein Social-Media-Link hinterlegt ist. */
+    private static function socialCardHtml(): string
+    {
+        $socials = Settings::socials();
+        if (!$socials) {
+            return '';
+        }
+        $out = '<article class="smf-item smf-social-card"><div class="smf-social-title">Folge uns …</div><div class="smf-social-icons">';
+        foreach ($socials as $s) {
+            $out .= '<a class="smf-social-link" href="' . Util::e($s['url']) . '" target="_blank" rel="noopener noreferrer"'
+                . ' title="' . Util::e($s['label']) . '" aria-label="' . Util::e($s['label']) . '">'
+                . self::socialIcon($s['network']) . '</a>';
+        }
+        return $out . '</div></article>';
     }
 
     /** Komplettes HTML-Dokument fürs iframe (embed.php). Alle Feed-Daten escaped. */
@@ -81,7 +114,13 @@ final class Widget
         $showNet    = (int)($widget['show_network'] ?? 1);
         $labels = FeedService::networkLabels();
         $out = '';
+        $i = 0;
         foreach ($items as $it) {
+            // „Folge uns …“-Karte an 2. Stelle (nach der ersten Beitragskarte)
+            if ($i === 1) {
+                $out .= self::socialCardHtml();
+            }
+            $i++;
             $link = $it['permalink'] !== '' ? $it['permalink'] : '#';
             // Spalten-Stagger (20/40/60/80 px) läuft per JS (widget-extra.js) — serverseitig nicht erkennbar
             $out .= '<article class="smf-item smf-net-' . Util::e($it['network']) . '">';
@@ -119,6 +158,9 @@ final class Widget
                 . ' data-video="' . Util::e($video) . '">Beitrag ansehen</a>'
                 . ($showLikes && $it['likes'] > 0 ? ' <span class="smf-likes">♥ ' . (int)$it['likes'] . '</span>' : '')
                 . '</footer></article>';
+        }
+        if (count($items) === 1) {
+            $out .= self::socialCardHtml();
         }
         return $out;
     }

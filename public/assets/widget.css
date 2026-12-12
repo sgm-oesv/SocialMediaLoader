@@ -55,3 +55,11 @@
 .smf-lb-card .smf-meta{margin:.6rem 0 .2rem}
 .smf-lb-text{white-space:pre-wrap;word-break:break-word;margin:.4rem 0}
 .smf-lb-foot{display:flex;gap:.8rem;align-items:center;margin-top:.6rem}
+
+/* „Folge uns …“-Karte mit Social-Media-Icons (2. Stelle im Widget) */
+.smf-social-card{padding:.8rem 1rem}
+.smf-social-title{font-weight:700;font-size:.95rem;margin-bottom:.5rem}
+.smf-social-icons{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+.smf-social-link{display:inline-flex;line-height:0}
+.smf-social-link svg{display:block;border-radius:50%}
+.smf-social-link:hover svg{opacity:.85}
