@@ -88,13 +88,15 @@ final class Settings
             $positions = [0];
         }
         sort($positions);
+        $success = trim((string)self::get('newsletter_success_text', ''));
         return [
-            'enabled'    => (bool)self::get('newsletter_enabled', false),
-            'action'     => (string)self::get('newsletter_action', ''),
-            'title'      => $title !== '' ? $title : 'Newsletteranmeldung',
-            'email_name' => preg_match('/^[A-Za-z0-9_\[\]-]+$/', $emailName) ? $emailName : 'email',
-            'hidden'     => (string)self::get('newsletter_hidden', ''),
-            'positions'  => $positions, // 1-basiert; 0 = letztes Element
+            'enabled'      => (bool)self::get('newsletter_enabled', false),
+            'action'       => (string)self::get('newsletter_action', ''),
+            'title'        => $title !== '' ? $title : 'Newsletteranmeldung',
+            'email_name'   => preg_match('/^[A-Za-z0-9_\[\]-]+$/', $emailName) ? $emailName : 'email',
+            'hidden'       => (string)self::get('newsletter_hidden', ''),
+            'positions'    => $positions, // 1-basiert; 0 = letztes Element
+            'success_text' => $success !== '' ? $success : 'Anmeldung erfolgreich. Bitte prüfe deine E-Mails um die Anmeldung abzuschließen.',
         ];
     }
 

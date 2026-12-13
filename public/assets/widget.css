@@ -70,3 +70,4 @@
 .smf-newsletter-form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 .smf-newsletter-form input[type=email]{flex:1;min-width:12rem;padding:.5rem .75rem;border:1px solid #ccc;border-radius:.4rem;font:inherit}
 .smf-theme-dark .smf-newsletter-form input[type=email]{background:#222;color:#eee;border-color:#555}
+.smf-newsletter-success{padding:.2rem 0}

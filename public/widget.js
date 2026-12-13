@@ -166,10 +166,22 @@
         return art;
     }
 
+    // Ergebnisseite nach Newsletter-Anmeldung erkennen (Host-URL inkl. Hash):
+    // Query-Param action=registerForNewsletter ODER Anker #newsletterRegistration
+    function isNewsletterSuccessPage() {
+        var u = (window.location.href || '').toLowerCase();
+        return u.indexOf('registerfornewsletter') !== -1 || u.indexOf('#newsletterregistration') !== -1;
+    }
+
     // Newsletter-Formular als Karte (Admin-Settings: enabled + action); hidden = Admin-HTML (cHash)
-    function renderNewsletter(nl) {
+    function renderNewsletter(nl, success) {
         var art = el('article', 'smf-item smf-newsletter');
         art.appendChild(el('div', 'smf-newsletter-title', nl.title || 'Newsletteranmeldung'));
+        if (success) {
+            art.appendChild(el('div', 'smf-newsletter-success',
+                nl.success_text || 'Anmeldung erfolgreich. Bitte prüfe deine E-Mails um die Anmeldung abzuschließen.'));
+            return art;
+        }
         var form = el('form', 'smf-newsletter-form');
         form.method = 'post';
         form.action = nl.action;
@@ -217,11 +229,12 @@
             var hasLast = positions.indexOf(0) !== -1;
             var numbered = positions.filter(function (p) { return p >= 1; })
                 .sort(function (a, b) { return a - b; });
+            var nlSuccess = isNewsletterSuccessPage(); // Ergebnisseite -> Erfolgstext statt Formular
             for (var k = numbered.length - 1; k >= 0; k--) { // von hinten, Indizes stabil
                 var p = numbered[k];
-                wrap.insertBefore(renderNewsletter(nl), wrap.children[Math.min(p - 1, wrap.children.length)] || null);
+                wrap.insertBefore(renderNewsletter(nl, nlSuccess), wrap.children[Math.min(p - 1, wrap.children.length)] || null);
             }
-            if (hasLast || !numbered.length) wrap.appendChild(renderNewsletter(nl));
+            if (hasLast || !numbered.length) wrap.appendChild(renderNewsletter(nl, nlSuccess));
         }
         box.appendChild(wrap);
 

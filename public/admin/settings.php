@@ -36,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Settings::set('newsletter_hidden', (string)($_POST['newsletter_hidden'] ?? ''));
         // Positionen komma-separiert (z. B. "1,5"); nur Ziffern/Trennzeichen zulassen
         Settings::set('newsletter_positions', preg_replace('/[^0-9,;]/', '', (string)($_POST['newsletter_positions'] ?? '')));
+        Settings::set('newsletter_success_text', trim((string)($_POST['newsletter_success_text'] ?? ''))); // leer = Default-Text
     }
     if ($form === '' || $form === 'networks') {
         // Kanal-Gewichtung (% pro Netzwerk, 0-100; alle 0 = gleichmäßige Verteilung)
@@ -103,6 +104,8 @@ $labels = FeedService::networkLabels();
     <label>Positionen der Karte (komma-separiert, z. B. „1, 5“; 1 = erste Stelle, 0/leer = nur letzte Stelle)
         <input type="text" name="newsletter_positions" style="width:8rem" placeholder="1, 5"
             value="<?= Util::e((string)Settings::get('newsletter_positions', '')) ?>"></label>
+    <label>Erfolgstext (statt Formular, wenn die Seite nach der Anmeldung erkannt wird — URL enthält „registerForNewsletter“ oder „#newsletterRegistration“)
+        <input type="text" name="newsletter_success_text" style="width:100%" value="<?= Util::e($nl['success_text']) ?>"></label>
     <label>Formular-Action (POST-URL, z. B. Mailchimp/TYPO3-Endpoint)
         <input type="url" name="newsletter_action" placeholder="https://…" value="<?= Util::e($nl['action']) ?>"></label>
     <label>Titel <input type="text" name="newsletter_title" value="<?= Util::e($nl['title']) ?>"></label>

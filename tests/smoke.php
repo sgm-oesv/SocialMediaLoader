@@ -336,6 +336,17 @@ try {
     check('feed.php: newsletter.positions im Payload = [1,3]', ($d6['widget']['newsletter']['positions'] ?? null) === [1, 3]);
     [$s, $bj3] = http('GET', "$app/widget.js");
     check('widget.js: mehrere Positionen (insertBefore + nl.positions)', str_contains($bj3, 'insertBefore') && str_contains($bj3, 'nl.positions'));
+    // Newsletter-Erfolgsseite: Referer mit registerForNewsletter -> Erfolgstext statt Formular (iframe/serverseitig)
+    SMF\Settings::set('newsletter_enabled', true);
+    SMF\Settings::set('newsletter_action', 'https://example.com/newsletter');
+    $_SERVER['HTTP_REFERER'] = 'https://www.alleswind.at/alleswind/?tx_oesvwebbase_mailchimp%5Baction%5D=registerForNewsletter&cHash=abc#newsletterRegistration';
+    $docOk = SMF\Widget::renderDoc($wRow, 'grid', 'light');
+    check('Newsletter: Erfolgs-URL (Referer) -> Erfolgstext statt Formular', str_contains($docOk, 'Anmeldung erfolgreich') && !str_contains($docOk, 'smf-newsletter-form'));
+    unset($_SERVER['HTTP_REFERER']);
+    $docNo = SMF\Widget::renderDoc($wRow, 'grid', 'light');
+    check('Newsletter: normale Seite -> Formular, kein Erfolgstext', str_contains($docNo, 'smf-newsletter-form') && !str_contains($docNo, 'Anmeldung erfolgreich'));
+    [$s, $bj4] = http('GET', "$app/widget.js");
+    check('widget.js: Erfolgsseiten-Erkennung (registerfornewsletter + #newsletterregistration)', str_contains($bj4, 'registerfornewsletter') && str_contains($bj4, '#newsletterregistration'));
     SMF\Settings::set('newsletter_enabled', false);
     SMF\Settings::set('newsletter_positions', '');
 

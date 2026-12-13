@@ -46,15 +46,29 @@ final class Widget
         return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="' . $brand . '"/>' . $glyph . '</svg>';
     }
 
-    /** Newsletter-Formular als Karte (nur wenn in den Settings aktiviert und Action-URL gültig). */
+    /** Erkennt anhand einer URL (Host-Seite bzw. Referer), ob gerade eine Newsletter-Anmeldung lief. */
+    public static function urlIsNewsletterSuccess(string $url): bool
+    {
+        $u = strtolower($url);
+        return str_contains($u, 'registerfornewsletter') || str_contains($u, '#newsletterregistration');
+    }
+
+    /** Newsletter-Formular als Karte (nur wenn in den Settings aktiviert und Action-URL gültig).
+     *  Auf der Ergebnisseite (Referer enthält registerForNewsletter / #newsletterRegistration) wird
+     *  stattdessen der Erfolgstext ausgegeben. Hinweis: Der URL-Hash (#…) ist im Referer nie enthalten —
+     *  serverseitig greift daher nur der Query-Parameter; im JS-Widget zählt beides (location.href). */
     private static function newsletterCardHtml(): string
     {
         $nl = Settings::newsletter();
         if (!$nl['enabled'] || !preg_match('#^https?://#i', $nl['action'])) {
             return '';
         }
-        return '<article class="smf-item smf-newsletter">'
-            . '<div class="smf-newsletter-title">' . Util::e($nl['title']) . '</div>'
+        $head = '<article class="smf-item smf-newsletter">'
+            . '<div class="smf-newsletter-title">' . Util::e($nl['title']) . '</div>';
+        if (self::urlIsNewsletterSuccess((string)($_SERVER['HTTP_REFERER'] ?? ''))) {
+            return $head . '<div class="smf-newsletter-success">' . Util::e($nl['success_text']) . '</div></article>';
+        }
+        return $head
             . '<form method="post" action="' . Util::e($nl['action']) . '" class="smf-newsletter-form">'
             . $nl['hidden'] // Admin-konfiguriertes HTML (z. B. cHash/Referrer) — trusted Input
             . '<input type="email" name="' . Util::e($nl['email_name']) . '" placeholder="deine E-Mail Adresse" required aria-label="Email">'
