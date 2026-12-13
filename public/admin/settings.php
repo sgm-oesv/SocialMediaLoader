@@ -34,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ne = (string)($_POST['newsletter_email_name'] ?? 'email');
         Settings::set('newsletter_email_name', preg_match('/^[A-Za-z0-9_\[\]-]+$/', $ne) ? $ne : 'email');
         Settings::set('newsletter_hidden', (string)($_POST['newsletter_hidden'] ?? ''));
+        Settings::set('newsletter_position', max(0, min(50, (int)($_POST['newsletter_position'] ?? 0))));
     }
     if ($form === '' || $form === 'networks') {
         // Kanal-Gewichtung (% pro Netzwerk, 0-100; alle 0 = gleichmäßige Verteilung)
@@ -97,7 +98,9 @@ $labels = FeedService::networkLabels();
     <h3>Newsletter im Widget</h3>
     <?php $nl = Settings::newsletter(); ?>
     <label><input type="checkbox" name="newsletter_enabled" value="1" <?= $nl['enabled'] ? 'checked' : '' ?>>
-        Newsletter-Formular im Widget anzeigen (als letzte Karte)</label>
+        Newsletter-Formular im Widget anzeigen</label>
+    <label>Position der Karte (1 = erste Stelle, 0/leer = letzte Stelle)
+        <input type="number" name="newsletter_position" min="0" max="50" style="width:5rem" value="<?= (int)$nl['position'] ?>"></label>
     <label>Formular-Action (POST-URL, z. B. Mailchimp/TYPO3-Endpoint)
         <input type="url" name="newsletter_action" placeholder="https://…" value="<?= Util::e($nl['action']) ?>"></label>
     <label>Titel <input type="text" name="newsletter_title" value="<?= Util::e($nl['title']) ?>"></label>

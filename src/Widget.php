@@ -71,7 +71,7 @@ final class Widget
         }
         $out = '<article class="smf-item smf-social-card"><div class="smf-social-title">Folge uns …</div><div class="smf-social-icons">';
         foreach ($socials as $s) {
-            $out .= '<a class="smf-social-link" href="' . Util::e($s['url']) . '" target="_blank" rel="noopener noreferrer"'
+            $card .= '<a class="smf-social-link" href="' . Util::e($s['url']) . '" target="_blank" rel="noopener noreferrer"'
                 . ' title="' . Util::e($s['label']) . '" aria-label="' . Util::e($s['label']) . '">'
                 . self::socialIcon($s['network']) . '</a>';
         }
@@ -132,28 +132,19 @@ final class Widget
         $showLikes  = (int)($widget['show_likes'] ?? 1);
         $showNet    = (int)($widget['show_network'] ?? 1);
         $labels = FeedService::networkLabels();
-        $out = '';
-        $n = count($items);
-        $i = 0;
+        $cards = [];
         foreach ($items as $it) {
-            // „Folge uns …“-Karte an 2. Stelle (nach der ersten Beitragskarte) und als vor-vorletztes Element
-            if ($i === 1 && $n >= 2) {
-                $out .= self::socialCardHtml();
-            }
-            if ($i === $n - 2 && $n >= 4) {
-                $out .= self::socialCardHtml();
-            }
-            $i++;
+            $card = '';
             $link = $it['permalink'] !== '' ? $it['permalink'] : '#';
             // Spalten-Stagger (20/40/60/80 px) läuft per JS (widget-extra.js) — serverseitig nicht erkennbar
-            $out .= '<article class="smf-item smf-net-' . Util::e($it['network']) . '">';
+            $card .= '<article class="smf-item smf-net-' . Util::e($it['network']) . '">';
             // 1) Bild zuerst, randvoll bis zur Oberkante der Karte (full-bleed via CSS)
             if ($showImages && $it['image_url'] !== '') {
-                $out .= '<a class="smf-img" href="' . Util::e($link) . '" target="_blank" rel="noopener noreferrer">'
+                $card .= '<a class="smf-img" href="' . Util::e($link) . '" target="_blank" rel="noopener noreferrer">'
                     . '<img src="' . Util::e($it['image_url']) . '" alt="' . Util::e($it['author_name']) . '" loading="lazy" referrerpolicy="no-referrer"></a>';
             }
             // 2) Quelle-Label (Badge) — darüber steht nichts mehr außer ggf. dem Bild
-            $out .= '<header class="smf-item-head"><div class="smf-meta">'
+            $card .= '<header class="smf-item-head"><div class="smf-meta">'
                 . ($showNet ? '<span class="smf-badge">' . Util::e($labels[$it['network']] ?? $it['network']) . '</span>' : '')
                 . '<time class="smf-time" datetime="' . Util::e($it['published_at']) . '">' . Util::e($it['time_ago']) . '</time>'
                 . '</div></header>';
@@ -161,19 +152,19 @@ final class Widget
             $content = (string)$it['content'];
             $nl = strpos($content, "\n");
             if ($nl !== false && $nl > 0 && $nl <= 120) {
-                $out .= '<div class="smf-title">' . Util::e(substr($content, 0, (int)$nl)) . '</div>';
+                $card .= '<div class="smf-title">' . Util::e(substr($content, 0, (int)$nl)) . '</div>';
                 $content = ltrim(substr($content, $nl + 1), "\n");
             }
             if ($content !== '') {
                 if (mb_strlen($content) > 300) {
-                    $out .= '<div class="smf-content">' . nl2br(Util::e(Util::truncate($content, 300)))
+                    $card .= '<div class="smf-content">' . nl2br(Util::e(Util::truncate($content, 300)))
                         . '… <button type="button" class="smf-more" data-full="' . Util::e($content) . '">mehr &gt;&gt;</button></div>';
                 } else {
-                    $out .= '<div class="smf-content">' . nl2br(Util::e($content)) . '</div>';
+                    $card .= '<div class="smf-content">' . nl2br(Util::e($content)) . '</div>';
                 }
             }
             $video = self::videoEmbed((string)$it['network'], (string)$it['permalink']);
-            $out .= '<footer class="smf-item-foot">'
+            $card .= '<footer class="smf-item-foot">'
                 . '<a class="smf-btn" href="' . Util::e($link) . '" target="_blank" rel="noopener noreferrer"'
                 . ' data-img="' . Util::e($it['image_url']) . '" data-text="' . Util::e($it['content']) . '"'
                 . ' data-likes="' . (int)$it['likes'] . '" data-net="' . Util::e($it['network']) . '"'
@@ -181,11 +172,23 @@ final class Widget
                 . ' data-video="' . Util::e($video) . '">Beitrag ansehen</a>'
                 . ($showLikes && $it['likes'] > 0 ? ' <span class="smf-likes">♥ ' . (int)$it['likes'] . '</span>' : '')
                 . '</footer></article>';
+            $cards[] = $card;
         }
-        if ($n === 1) {
-            $out .= self::socialCardHtml();
+        $n = count($cards);
+        // „Folge uns …“-Karte an 2. Stelle und als vor-vorletztes Element
+        if ($n >= 2) { array_splice($cards, 1, 0, [self::socialCardHtml()]); }
+        if ($n >= 4) { array_splice($cards, $n - 1, 0, [self::socialCardHtml()]); }
+        if ($n === 1) { $cards[] = self::socialCardHtml(); }
+        // Newsletter-Karte an konfigurierter Position (1-basiert; 0/leer = letztes Element)
+        $nlHtml = self::newsletterCardHtml();
+        if ($nlHtml !== '') {
+            $pos = (int)(Settings::newsletter()['position'] ?? 0);
+            if ($pos < 1) {
+                $cards[] = $nlHtml;
+            } else {
+                array_splice($cards, min($pos - 1, count($cards)), 0, [$nlHtml]);
+            }
         }
-        $out .= self::newsletterCardHtml(); // Newsletter-Karte als letztes Element
-        return $out;
+        return implode('', $cards);
     }
 }

@@ -313,6 +313,17 @@ try {
     check('widget.js: rendert Newsletter-Formular', str_contains($bj2, 'smf-newsletter') && str_contains($bj2, 'renderNewsletter'));
     [$s, $bCss3] = http('GET', "$app/assets/widget.css");
     check('widget.css: Newsletter-Styles', str_contains($bCss3, '.smf-newsletter-form'));
+    // Newsletter-Position: 1 = erste Karte, 0 = letzte Karte
+    SMF\Settings::set('newsletter_position', 1);
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    $firstArt = strpos($b, '<article');
+    check('embed.php: Newsletter an Position 1 = erste Karte', $firstArt !== false && str_contains(substr($b, $firstArt, 60), 'smf-newsletter'));
+    SMF\Settings::set('newsletter_position', 0);
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    $lastArt = strrpos($b, '<article');
+    check('embed.php: Newsletter Position 0 = letzte Karte', $lastArt !== false && str_contains(substr($b, $lastArt, 60), 'smf-newsletter'));
+    [$s, $bj3] = http('GET', "$app/widget.js");
+    check('widget.js: positionsgenaues Einfügen (insertBefore + nl.position)', str_contains($bj3, 'insertBefore') && str_contains($bj3, 'nl.position'));
     SMF\Settings::set('newsletter_enabled', false);
 
     [$s] = http('GET', "$app/cron.php?key=falsch");

@@ -212,7 +212,12 @@
         if (n === 1 && socials.length) wrap.appendChild(renderSocial(socials));
         if (!items.length) wrap.appendChild(el('p', 'smf-empty', 'Zurzeit keine Beiträge.'));
         var nl = data.widget && data.widget.newsletter;
-        if (nl && nl.enabled && /^https?:\/\//i.test(nl.action || '')) wrap.appendChild(renderNewsletter(nl)); // letztes Element
+        if (nl && nl.enabled && /^https?:\/\//i.test(nl.action || '')) {
+            var nlCard = renderNewsletter(nl);
+            var pos = parseInt(nl.position, 10) || 0; // 1-basiert; 0/leer = letztes Element
+            if (pos < 1) wrap.appendChild(nlCard);
+            else wrap.insertBefore(nlCard, wrap.children[Math.min(pos - 1, wrap.children.length)] || null);
+        }
         box.appendChild(wrap);
 
         if (window.SMF) {

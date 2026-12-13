@@ -70,7 +70,7 @@ final class Settings
         return $out;
     }
 
-    /** Newsletter-Einbindung im Widget. @return array{enabled:bool,action:string,title:string,email_name:string,hidden:string} */
+    /** Newsletter-Einbindung im Widget. @return array{enabled:bool,action:string,title:string,email_name:string,hidden:string,position:int} */
     public static function newsletter(): array
     {
         $title = trim((string)self::get('newsletter_title', 'Newsletteranmeldung'));
@@ -81,6 +81,7 @@ final class Settings
             'title'      => $title !== '' ? $title : 'Newsletteranmeldung',
             'email_name' => preg_match('/^[A-Za-z0-9_\[\]-]+$/', $emailName) ? $emailName : 'email',
             'hidden'     => (string)self::get('newsletter_hidden', ''),
+            'position'   => max(0, (int)self::get('newsletter_position', 0)), // 0 = letztes Element
         ];
     }
 
