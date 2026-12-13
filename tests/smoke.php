@@ -316,6 +316,7 @@ try {
     check('widget.css: Newsletter-Styles', str_contains($bCss3, '.smf-newsletter-form'));
     [$s, $bCss4] = http('GET', "$app/assets/widget.css");
     check('widget.css: Mobil-Media-Query mit mehr Randabstand', str_contains($bCss4, '@media (max-width:640px)') && str_contains($bCss4, 'padding:0 .9rem'));
+    check('widget.css: Newsletter Input+Button gleich hoch (2.5rem, stretch)', str_contains($bCss4, 'align-items:stretch') && str_contains($bCss4, '.smf-newsletter-form .smf-btn{height:2.5rem') && str_contains($bCss4, 'min-width:0;flex:1 1 9rem'));
     // Newsletter-Positionen komma-separiert: "1" = erste Karte, "0" = letzte, "1,3" = zwei Karten an Pos 1 und 3
     SMF\Settings::set('newsletter_positions', '1');
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
