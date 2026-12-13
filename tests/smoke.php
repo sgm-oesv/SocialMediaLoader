@@ -314,6 +314,8 @@ try {
     check('widget.js: rendert Newsletter-Formular', str_contains($bj2, 'smf-newsletter') && str_contains($bj2, 'renderNewsletter'));
     [$s, $bCss3] = http('GET', "$app/assets/widget.css");
     check('widget.css: Newsletter-Styles', str_contains($bCss3, '.smf-newsletter-form'));
+    [$s, $bCss4] = http('GET', "$app/assets/widget.css");
+    check('widget.css: Mobil-Media-Query mit mehr Randabstand', str_contains($bCss4, '@media (max-width:640px)') && str_contains($bCss4, 'padding:0 .9rem'));
     // Newsletter-Positionen komma-separiert: "1" = erste Karte, "0" = letzte, "1,3" = zwei Karten an Pos 1 und 3
     SMF\Settings::set('newsletter_positions', '1');
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
