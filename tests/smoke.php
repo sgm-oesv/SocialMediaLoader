@@ -297,6 +297,24 @@ try {
     [$s, $bCss2] = http('GET', "$app/assets/widget.css");
     check('widget.css: Social-Karten-Styles', str_contains($bCss2, '.smf-social-card') && str_contains($bCss2, '.smf-social-icons'));
 
+    // Newsletter: aktivieren -> Payload, iframe-Formular (Action + E-Mail-Feldname), JS-Render, CSS
+    SMF\Settings::set('newsletter_enabled', true);
+    SMF\Settings::set('newsletter_action', 'https://example.com/newsletter');
+    SMF\Settings::set('newsletter_title', 'Newsletteranmeldung');
+    SMF\Settings::set('newsletter_email_name', 'tx_oesvwebbase_mailchimp[email]');
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $d5 = json_decode($b, true);
+    check('feed.php: newsletter im Payload (enabled + action)', ($d5['widget']['newsletter']['enabled'] ?? false) === true
+        && ($d5['widget']['newsletter']['action'] ?? '') === 'https://example.com/newsletter');
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    check('embed.php: Newsletter-Formular mit Action + E-Mail-Feld', str_contains($b, 'smf-newsletter-form')
+        && str_contains($b, 'action="https://example.com/newsletter"') && str_contains($b, 'tx_oesvwebbase_mailchimp[email]'));
+    [$s, $bj2] = http('GET', "$app/widget.js");
+    check('widget.js: rendert Newsletter-Formular', str_contains($bj2, 'smf-newsletter') && str_contains($bj2, 'renderNewsletter'));
+    [$s, $bCss3] = http('GET', "$app/assets/widget.css");
+    check('widget.css: Newsletter-Styles', str_contains($bCss3, '.smf-newsletter-form'));
+    SMF\Settings::set('newsletter_enabled', false);
+
     [$s] = http('GET', "$app/cron.php?key=falsch");
     check('cron mit falschem Key -> 401', $s === 401);
     [$s, $b] = http('GET', "$app/cron.php?key=testkey");

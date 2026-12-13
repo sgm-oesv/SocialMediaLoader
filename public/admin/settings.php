@@ -13,39 +13,53 @@ Auth::requireLogin(); // vor jeglicher Ausgabe, damit POST-Redirects (302) funkt
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Csrf::check($_POST['csrf'] ?? null);
-    Settings::set('cache_ttl', max(0, (int)($_POST['cache_ttl'] ?? 900)));
-    Settings::set('base_url', trim((string)($_POST['base_url'] ?? '')));
-    if (trim((string)($_POST['cron_key'] ?? '')) !== '') {
-        Settings::set('cron_key', trim((string)$_POST['cron_key']));
+    $form = (string)($_POST['smf_form'] ?? ''); // 'general' oder 'networks' — verhindert gegenseitiges Überschreiben
+    if ($form === '' || $form === 'general') {
+        Settings::set('cache_ttl', max(0, (int)($_POST['cache_ttl'] ?? 900)));
+        Settings::set('base_url', trim((string)($_POST['base_url'] ?? '')));
+        if (trim((string)($_POST['cron_key'] ?? '')) !== '') {
+            Settings::set('cron_key', trim((string)$_POST['cron_key']));
+        }
+        // Button-Farbe: nur valides Hex speichern, sonst Default (#00aada)
+        $bc = strtolower(trim((string)($_POST['button_color'] ?? '')));
+        if (preg_match('/^#[0-9a-f]{6}$/', $bc)) {
+            Settings::set('button_color', $bc);
+        }
+        // Newsletter-Einbindung im Widget
+        Settings::set('newsletter_enabled', !empty($_POST['newsletter_enabled']));
+        $na = trim((string)($_POST['newsletter_action'] ?? ''));
+        Settings::set('newsletter_action', preg_match('#^https?://#i', $na) ? $na : '');
+        $nt = trim((string)($_POST['newsletter_title'] ?? ''));
+        Settings::set('newsletter_title', $nt !== '' ? $nt : 'Newsletteranmeldung');
+        $ne = (string)($_POST['newsletter_email_name'] ?? 'email');
+        Settings::set('newsletter_email_name', preg_match('/^[A-Za-z0-9_\[\]-]+$/', $ne) ? $ne : 'email');
+        Settings::set('newsletter_hidden', (string)($_POST['newsletter_hidden'] ?? ''));
     }
-    // Button-Farbe: nur valides Hex speichern, sonst Default (#00aada)
-    $bc = strtolower(trim((string)($_POST['button_color'] ?? '')));
-    if (preg_match('/^#[0-9a-f]{6}$/', $bc)) {
-        Settings::set('button_color', $bc);
-    }
-    // Kanal-Gewichtung (% pro Netzwerk, 0-100; alle 0 = gleichmäßige Verteilung)
-    $weights = [];
-    foreach (FeedService::networks() as $n) {
-        $weights[$n] = max(0, min(100, (int)($_POST["weight_$n"] ?? 0)));
-    }
-    Settings::set('network_weights', $weights);
-    // Netzwerk-Zugangsdaten: leere Felder behalten den bisherigen Wert.
-    foreach (FeedService::networks() as $n) {
-        $cfg = FeedService::networkConfig($n);
-        foreach (['api_key', 'bearer', 'access_token'] as $field) {
-            $val = trim((string)($_POST["net_{$n}_{$field}"] ?? ''));
-            if ($val !== '') {
-                $cfg[$field] = $val;
+    if ($form === '' || $form === 'networks') {
+        // Kanal-Gewichtung (% pro Netzwerk, 0-100; alle 0 = gleichmäßige Verteilung)
+        $weights = [];
+        foreach (FeedService::networks() as $n) {
+            $weights[$n] = max(0, min(100, (int)($_POST["weight_$n"] ?? 0)));
+        }
+        Settings::set('network_weights', $weights);
+        // Netzwerk-Zugangsdaten: leere Felder behalten den bisherigen Wert.
+        foreach (FeedService::networks() as $n) {
+            $cfg = FeedService::networkConfig($n);
+            foreach (['api_key', 'bearer', 'access_token'] as $field) {
+                $val = trim((string)($_POST["net_{$n}_{$field}"] ?? ''));
+                if ($val !== '') {
+                    $cfg[$field] = $val;
+                }
             }
+            // Social-Media-Link pro Kanal (für „Folge uns …“-Karte im Widget); leer = entfernt
+            $soc = trim((string)($_POST["net_{$n}_social"] ?? ''));
+            if ($soc === '') {
+                unset($cfg['social_url']);
+            } elseif (preg_match('#^https?://#i', $soc)) {
+                $cfg['social_url'] = $soc;
+            }
+            Settings::set('network.' . $n, $cfg);
         }
-        // Social-Media-Link pro Kanal (für „Folge uns …“-Karte im Widget); leer = entfernt
-        $soc = trim((string)($_POST["net_{$n}_social"] ?? ''));
-        if ($soc === '') {
-            unset($cfg['social_url']);
-        } elseif (preg_match('#^https?://#i', $soc)) {
-            $cfg['social_url'] = $soc;
-        }
-        Settings::set('network.' . $n, $cfg);
     }
     AdminPage::flash('ok', 'Einstellungen gespeichert.');
     header('Location: settings.php');
@@ -69,6 +83,7 @@ $labels = FeedService::networkLabels();
 <div class="card">
 <form method="post">
     <?= Csrf::field() ?>
+    <input type="hidden" name="smf_form" value="general">
     <label for="cache_ttl">Cache-TTL (Sekunden) — wie lange Feed-Daten gültig bleiben</label>
     <input id="cache_ttl" type="number" name="cache_ttl" min="0" value="<?= $cacheTtl ?>">
     <label for="base_url">Öffentliche Basis-URL dieser Installation (für die Embed-Snippets)</label>
@@ -78,6 +93,17 @@ $labels = FeedService::networkLabels();
     <label for="button_color">Button-Farbe (Default <code>#00aada</code>) — gilt für „Beitrag ansehen“-Buttons und Links im Widget</label>
     <input id="button_color" type="color" name="button_color" value="<?= Util::e(Settings::buttonColor()) ?>">
     <span class="muted"><?= Util::e(Settings::buttonColor()) ?></span>
+
+    <h3>Newsletter im Widget</h3>
+    <?php $nl = Settings::newsletter(); ?>
+    <label><input type="checkbox" name="newsletter_enabled" value="1" <?= $nl['enabled'] ? 'checked' : '' ?>>
+        Newsletter-Formular im Widget anzeigen (als letzte Karte)</label>
+    <label>Formular-Action (POST-URL, z. B. Mailchimp/TYPO3-Endpoint)
+        <input type="url" name="newsletter_action" placeholder="https://…" value="<?= Util::e($nl['action']) ?>"></label>
+    <label>Titel <input type="text" name="newsletter_title" value="<?= Util::e($nl['title']) ?>"></label>
+    <label>E-Mail-Feldname <input type="text" name="newsletter_email_name" value="<?= Util::e($nl['email_name']) ?>" placeholder="email"></label>
+    <label>Zusätzliche versteckte Felder (HTML, z. B. cHash/__referrer — Admin-Input, wird 1:1 ins Formular übernommen)
+        <textarea name="newsletter_hidden" rows="4" style="width:100%"><?= Util::e($nl['hidden']) ?></textarea></label>
     <button type="submit">Speichern</button>
 </form>
 </div>
@@ -87,6 +113,7 @@ $labels = FeedService::networkLabels();
 <div class="card">
 <form method="post">
     <?= Csrf::field() ?>
+    <input type="hidden" name="smf_form" value="networks">
     <table>
     <tr><th>Netzwerk</th><th>Feld</th><th>Wert (leer = unverändert)</th></tr>
     <?php

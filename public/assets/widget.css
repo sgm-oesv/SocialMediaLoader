@@ -63,3 +63,10 @@
 .smf-social-link{display:inline-flex;line-height:0}
 .smf-social-link svg{display:block;border-radius:50%}
 .smf-social-link:hover svg{opacity:.85}
+
+/* Newsletter-Formular als Karte im Widget */
+.smf-newsletter{padding:.9rem 1rem}
+.smf-newsletter-title{font-weight:700;font-size:1rem;margin-bottom:.5rem}
+.smf-newsletter-form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.smf-newsletter-form input[type=email]{flex:1;min-width:12rem;padding:.5rem .75rem;border:1px solid #ccc;border-radius:.4rem;font:inherit}
+.smf-theme-dark .smf-newsletter-form input[type=email]{background:#222;color:#eee;border-color:#555}

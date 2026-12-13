@@ -166,6 +166,32 @@
         return art;
     }
 
+    // Newsletter-Formular als Karte (Admin-Settings: enabled + action); hidden = Admin-HTML (cHash)
+    function renderNewsletter(nl) {
+        var art = el('article', 'smf-item smf-newsletter');
+        art.appendChild(el('div', 'smf-newsletter-title', nl.title || 'Newsletteranmeldung'));
+        var form = el('form', 'smf-newsletter-form');
+        form.method = 'post';
+        form.action = nl.action;
+        if (nl.hidden) {
+            var hd = el('div');
+            hd.innerHTML = nl.hidden; // trusted Admin-Input
+            form.appendChild(hd);
+        }
+        var inp = el('input');
+        inp.type = 'email';
+        inp.name = nl.email_name || 'email';
+        inp.required = true;
+        inp.placeholder = 'deine E-Mail Adresse';
+        inp.setAttribute('aria-label', 'Email');
+        var btn = el('button', 'smf-btn', 'Jetzt anmelden');
+        btn.type = 'submit';
+        form.appendChild(inp);
+        form.appendChild(btn);
+        art.appendChild(form);
+        return art;
+    }
+
     function render(data) {
         var box = document.querySelector(target);
         if (!box) return;
@@ -185,6 +211,8 @@
         });
         if (n === 1 && socials.length) wrap.appendChild(renderSocial(socials));
         if (!items.length) wrap.appendChild(el('p', 'smf-empty', 'Zurzeit keine Beiträge.'));
+        var nl = data.widget && data.widget.newsletter;
+        if (nl && nl.enabled && /^https?:\/\//i.test(nl.action || '')) wrap.appendChild(renderNewsletter(nl)); // letztes Element
         box.appendChild(wrap);
 
         if (window.SMF) {

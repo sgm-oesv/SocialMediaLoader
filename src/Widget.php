@@ -24,6 +24,7 @@ final class Widget
                 'theme'        => (string)$widget['theme'],
                 'button_color' => Settings::buttonColor(),
                 'socials'      => Settings::socials(),
+                'newsletter'   => Settings::newsletter(),
             ],
             'items' => FeedService::widgetItems($widget, $limit),
         ];
@@ -43,6 +44,22 @@ final class Widget
                 . strtoupper(['vimeo' => 'v', 'twitter' => 'x', 'facebook' => 'f', 'linkedin' => 'in'][$network] ?? '?') . '</text>',
         };
         return '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="' . $brand . '"/>' . $glyph . '</svg>';
+    }
+
+    /** Newsletter-Formular als Karte (nur wenn in den Settings aktiviert und Action-URL gültig). */
+    private static function newsletterCardHtml(): string
+    {
+        $nl = Settings::newsletter();
+        if (!$nl['enabled'] || !preg_match('#^https?://#i', $nl['action'])) {
+            return '';
+        }
+        return '<article class="smf-item smf-newsletter">'
+            . '<div class="smf-newsletter-title">' . Util::e($nl['title']) . '</div>'
+            . '<form method="post" action="' . Util::e($nl['action']) . '" class="smf-newsletter-form">'
+            . $nl['hidden'] // Admin-konfiguriertes HTML (z. B. cHash/Referrer) — trusted Input
+            . '<input type="email" name="' . Util::e($nl['email_name']) . '" placeholder="deine E-Mail Adresse" required aria-label="Email">'
+            . '<button type="submit" class="smf-btn">Jetzt anmelden</button>'
+            . '</form></article>';
     }
 
     /** „Folge uns …“-Karte mit Icons der Kanäle, für die ein Social-Media-Link hinterlegt ist. */
@@ -107,7 +124,9 @@ final class Widget
     public static function itemsHtml(array $items, array $widget, string $layout = 'list'): string
     {
         if (!$items) {
-            return '<p class="smf-empty">Zurzeit keine Beiträge.</p>';
+            $empty = '<p class="smf-empty">Zurzeit keine Beiträge.</p>';
+            $nl = self::newsletterCardHtml();
+            return $nl !== '' ? $empty . $nl : $empty;
         }
         $showImages = (int)($widget['show_images'] ?? 1);
         $showLikes  = (int)($widget['show_likes'] ?? 1);
@@ -166,6 +185,7 @@ final class Widget
         if ($n === 1) {
             $out .= self::socialCardHtml();
         }
+        $out .= self::newsletterCardHtml(); // Newsletter-Karte als letztes Element
         return $out;
     }
 }

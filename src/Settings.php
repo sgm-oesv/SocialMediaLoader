@@ -70,6 +70,20 @@ final class Settings
         return $out;
     }
 
+    /** Newsletter-Einbindung im Widget. @return array{enabled:bool,action:string,title:string,email_name:string,hidden:string} */
+    public static function newsletter(): array
+    {
+        $title = trim((string)self::get('newsletter_title', 'Newsletteranmeldung'));
+        $emailName = (string)self::get('newsletter_email_name', 'email');
+        return [
+            'enabled'    => (bool)self::get('newsletter_enabled', false),
+            'action'     => (string)self::get('newsletter_action', ''),
+            'title'      => $title !== '' ? $title : 'Newsletteranmeldung',
+            'email_name' => preg_match('/^[A-Za-z0-9_\[\]-]+$/', $emailName) ? $emailName : 'email',
+            'hidden'     => (string)self::get('newsletter_hidden', ''),
+        ];
+    }
+
     /** Konfigurierte Social-Media-Links pro Kanal (nur Kanäle mit gültiger http(s)-URL). @return list<array{network:string,label:string,url:string}> */
     public static function socials(): array
     {
