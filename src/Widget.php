@@ -179,14 +179,18 @@ final class Widget
         if ($n >= 2) { array_splice($cards, 1, 0, [self::socialCardHtml()]); }
         if ($n >= 4) { array_splice($cards, $n - 1, 0, [self::socialCardHtml()]); }
         if ($n === 1) { $cards[] = self::socialCardHtml(); }
-        // Newsletter-Karte an konfigurierter Position (1-basiert; 0/leer = letztes Element)
+        // Newsletter-Karte an den konfigurierten Positionen (1-basiert, komma-separiert; 0/leer = letztes Element)
         $nlHtml = self::newsletterCardHtml();
         if ($nlHtml !== '') {
-            $pos = (int)(Settings::newsletter()['position'] ?? 0);
-            if ($pos < 1) {
-                $cards[] = $nlHtml;
-            } else {
+            $positions = Settings::newsletter()['positions'] ?? [0];
+            $last = in_array(0, $positions, true) || $positions === [];
+            $numbered = array_values(array_filter($positions, static fn($p) => $p >= 1));
+            sort($numbered);
+            foreach (array_reverse($numbered) as $pos) { // von hinten, damit Indizes stabil bleiben
                 array_splice($cards, min($pos - 1, count($cards)), 0, [$nlHtml]);
+            }
+            if ($last) {
+                $cards[] = $nlHtml;
             }
         }
         return implode('', $cards);

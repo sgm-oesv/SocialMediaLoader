@@ -213,10 +213,15 @@
         if (!items.length) wrap.appendChild(el('p', 'smf-empty', 'Zurzeit keine Beiträge.'));
         var nl = data.widget && data.widget.newsletter;
         if (nl && nl.enabled && /^https?:\/\//i.test(nl.action || '')) {
-            var nlCard = renderNewsletter(nl);
-            var pos = parseInt(nl.position, 10) || 0; // 1-basiert; 0/leer = letztes Element
-            if (pos < 1) wrap.appendChild(nlCard);
-            else wrap.insertBefore(nlCard, wrap.children[Math.min(pos - 1, wrap.children.length)] || null);
+            var positions = (nl.positions && nl.positions.length) ? nl.positions : [0]; // 1-basiert; 0 = letztes Element
+            var hasLast = positions.indexOf(0) !== -1;
+            var numbered = positions.filter(function (p) { return p >= 1; })
+                .sort(function (a, b) { return a - b; });
+            for (var k = numbered.length - 1; k >= 0; k--) { // von hinten, Indizes stabil
+                var p = numbered[k];
+                wrap.insertBefore(renderNewsletter(nl), wrap.children[Math.min(p - 1, wrap.children.length)] || null);
+            }
+            if (hasLast || !numbered.length) wrap.appendChild(renderNewsletter(nl));
         }
         box.appendChild(wrap);
 

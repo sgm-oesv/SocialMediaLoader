@@ -313,18 +313,30 @@ try {
     check('widget.js: rendert Newsletter-Formular', str_contains($bj2, 'smf-newsletter') && str_contains($bj2, 'renderNewsletter'));
     [$s, $bCss3] = http('GET', "$app/assets/widget.css");
     check('widget.css: Newsletter-Styles', str_contains($bCss3, '.smf-newsletter-form'));
-    // Newsletter-Position: 1 = erste Karte, 0 = letzte Karte
-    SMF\Settings::set('newsletter_position', 1);
+    // Newsletter-Positionen komma-separiert: "1" = erste Karte, "0" = letzte, "1,3" = zwei Karten an Pos 1 und 3
+    SMF\Settings::set('newsletter_positions', '1');
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
     $firstArt = strpos($b, '<article');
     check('embed.php: Newsletter an Position 1 = erste Karte', $firstArt !== false && str_contains(substr($b, $firstArt, 60), 'smf-newsletter'));
-    SMF\Settings::set('newsletter_position', 0);
+    SMF\Settings::set('newsletter_positions', '0');
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
     $lastArt = strrpos($b, '<article');
     check('embed.php: Newsletter Position 0 = letzte Karte', $lastArt !== false && str_contains(substr($b, $lastArt, 60), 'smf-newsletter'));
+    SMF\Settings::set('newsletter_positions', '1,3');
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    preg_match_all('/<article/', $b, $mm, PREG_OFFSET_CAPTURE);
+    $arts = array_column($mm[0], 1);
+    check('embed.php: Newsletter „1,3" -> 2 Karten an Pos 1 und 3',
+        substr_count($b, 'smf-newsletter"') === 2 && count($arts) >= 3
+        && str_contains(substr($b, $arts[0], 60), 'smf-newsletter')
+        && str_contains(substr($b, $arts[2], 60), 'smf-newsletter'));
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $d6 = json_decode($b, true);
+    check('feed.php: newsletter.positions im Payload = [1,3]', ($d6['widget']['newsletter']['positions'] ?? null) === [1, 3]);
     [$s, $bj3] = http('GET', "$app/widget.js");
-    check('widget.js: positionsgenaues Einfügen (insertBefore + nl.position)', str_contains($bj3, 'insertBefore') && str_contains($bj3, 'nl.position'));
+    check('widget.js: mehrere Positionen (insertBefore + nl.positions)', str_contains($bj3, 'insertBefore') && str_contains($bj3, 'nl.positions'));
     SMF\Settings::set('newsletter_enabled', false);
+    SMF\Settings::set('newsletter_positions', '');
 
     [$s] = http('GET', "$app/cron.php?key=falsch");
     check('cron mit falschem Key -> 401', $s === 401);

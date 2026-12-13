@@ -70,18 +70,31 @@ final class Settings
         return $out;
     }
 
-    /** Newsletter-Einbindung im Widget. @return array{enabled:bool,action:string,title:string,email_name:string,hidden:string,position:int} */
+    /** Newsletter-Einbindung im Widget. @return array{enabled:bool,action:string,title:string,email_name:string,hidden:string,positions:list<int>} */
     public static function newsletter(): array
     {
         $title = trim((string)self::get('newsletter_title', 'Newsletteranmeldung'));
         $emailName = (string)self::get('newsletter_email_name', 'email');
+        // Positionen komma-separiert (z. B. "1,5"); 0/leer = nur letztes Element; Legacy: newsletter_position (int)
+        $raw = (string)self::get('newsletter_positions', (string)self::get('newsletter_position', '0'));
+        $positions = [];
+        foreach (preg_split('/[,;]/', $raw) as $p) {
+            $p = (int)trim($p);
+            if ($p >= 0 && $p <= 50 && !in_array($p, $positions, true)) {
+                $positions[] = $p;
+            }
+        }
+        if (!$positions) {
+            $positions = [0];
+        }
+        sort($positions);
         return [
             'enabled'    => (bool)self::get('newsletter_enabled', false),
             'action'     => (string)self::get('newsletter_action', ''),
             'title'      => $title !== '' ? $title : 'Newsletteranmeldung',
             'email_name' => preg_match('/^[A-Za-z0-9_\[\]-]+$/', $emailName) ? $emailName : 'email',
             'hidden'     => (string)self::get('newsletter_hidden', ''),
-            'position'   => max(0, (int)self::get('newsletter_position', 0)), // 0 = letztes Element
+            'positions'  => $positions, // 1-basiert; 0 = letztes Element
         ];
     }
 
