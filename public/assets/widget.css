@@ -71,3 +71,9 @@
 .smf-newsletter-form input[type=email]{flex:1;min-width:12rem;padding:.5rem .75rem;border:1px solid #ccc;border-radius:.4rem;font:inherit}
 .smf-theme-dark .smf-newsletter-form input[type=email]{background:#222;color:#eee;border-color:#555}
 .smf-newsletter-success{padding:.2rem 0}
+
+/* Newsletter-Erfolg: Karte grün hervorheben */
+.smf-newsletter-ok{background:#e8f5e9;border:1px solid #43a047;border-radius:.5rem}
+.smf-newsletter-ok .smf-newsletter-success{color:#1b5e20;font-weight:600}
+.smf-theme-dark .smf-newsletter-ok{background:#1b3a24;border-color:#43a047}
+.smf-theme-dark .smf-newsletter-ok .smf-newsletter-success{color:#a5d6a7}

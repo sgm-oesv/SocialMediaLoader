@@ -178,6 +178,7 @@
         var art = el('article', 'smf-item smf-newsletter');
         art.appendChild(el('div', 'smf-newsletter-title', nl.title || 'Newsletteranmeldung'));
         if (success) {
+            art.className = 'smf-item smf-newsletter smf-newsletter-ok'; // grün hervorheben
             art.appendChild(el('div', 'smf-newsletter-success',
                 nl.success_text || 'Anmeldung erfolgreich. Bitte prüfe deine E-Mails um die Anmeldung abzuschließen.'));
             return art;

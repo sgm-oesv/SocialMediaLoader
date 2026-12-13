@@ -341,7 +341,7 @@ try {
     SMF\Settings::set('newsletter_action', 'https://example.com/newsletter');
     $_SERVER['HTTP_REFERER'] = 'https://www.alleswind.at/alleswind/?tx_oesvwebbase_mailchimp%5Baction%5D=registerForNewsletter&cHash=abc#newsletterRegistration';
     $docOk = SMF\Widget::renderDoc($wRow, 'grid', 'light');
-    check('Newsletter: Erfolgs-URL (Referer) -> Erfolgstext statt Formular', str_contains($docOk, 'Anmeldung erfolgreich') && !str_contains($docOk, 'smf-newsletter-form'));
+    check('Newsletter: Erfolgs-URL (Referer) -> Erfolgstext statt Formular, Karte grün (smf-newsletter-ok)', str_contains($docOk, 'Anmeldung erfolgreich') && !str_contains($docOk, 'smf-newsletter-form') && str_contains($docOk, 'smf-newsletter-ok'));
     unset($_SERVER['HTTP_REFERER']);
     $docNo = SMF\Widget::renderDoc($wRow, 'grid', 'light');
     check('Newsletter: normale Seite -> Formular, kein Erfolgstext', str_contains($docNo, 'smf-newsletter-form') && !str_contains($docNo, 'Anmeldung erfolgreich'));

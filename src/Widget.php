@@ -66,7 +66,9 @@ final class Widget
         $head = '<article class="smf-item smf-newsletter">'
             . '<div class="smf-newsletter-title">' . Util::e($nl['title']) . '</div>';
         if (self::urlIsNewsletterSuccess((string)($_SERVER['HTTP_REFERER'] ?? ''))) {
-            return $head . '<div class="smf-newsletter-success">' . Util::e($nl['success_text']) . '</div></article>';
+            return '<article class="smf-item smf-newsletter smf-newsletter-ok">'
+                . '<div class="smf-newsletter-title">' . Util::e($nl['title']) . '</div>'
+                . '<div class="smf-newsletter-success">' . Util::e($nl['success_text']) . '</div></article>';
         }
         return $head
             . '<form method="post" action="' . Util::e($nl['action']) . '" class="smf-newsletter-form">'
