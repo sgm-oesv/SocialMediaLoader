@@ -120,9 +120,11 @@ window.SMF = window.SMF || {};
         document.body.style.overflow = 'hidden';
     }
 
-    // Klick auf „Beitrag ansehen“ öffnet die Lightbox (per Strg/Klick geht es wie gewohnt in neuem Tab)
+    // Klick auf „Beitrag ansehen“ öffnet die Lightbox (per Strg/Klick geht es wie gewohnt in neuem Tab).
+    // Nur a.smf-btn — ein <button class="smf-btn"> (z. B. Newsletter-Submit) darf NICHT abgefangen werden,
+    // damit das Formular normal an seine action-URL submitten kann (kein Popup).
     function bindLightbox(root) {
-        Array.prototype.forEach.call(root.querySelectorAll('.smf-btn'), function (btn) {
+        Array.prototype.forEach.call(root.querySelectorAll('a.smf-btn'), function (btn) {
             btn.addEventListener('click', function (e) {
                 if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                 e.preventDefault();
