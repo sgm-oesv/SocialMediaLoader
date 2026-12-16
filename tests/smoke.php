@@ -356,7 +356,7 @@ try {
     // --- Anzeige-Settings, Load-more, Passwort-Wechsel, iframe-Ausbau ---
     [$s, $b] = http('GET', "$app/admin/settings.php", null, $jar);
     $csrf3 = csrfFrom($b);
-    http('POST', "$app/admin/settings.php", ['csrf' => $csrf3, 'smf_form' => 'general', 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => '', 'max_columns' => '3', 'initial_items' => '4', 'load_more_batch' => '2'], $jar);
+    http('POST', "$app/admin/settings.php", ['csrf' => $csrf3, 'smf_form' => 'general', 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => '', 'max_columns' => '3', 'initial_items' => '0', 'load_more_batch' => '2'], $jar);
     [$s, $b] = http('GET', "$app/feed.php?token=$token");
     $d7 = json_decode($b, true);
     check('Payload: max_columns=3, stagger=false (nicht gesetzt), load_more_batch=2',
@@ -374,6 +374,15 @@ try {
         str_contains($b, 'smf-more-btn') && str_contains($b, 'data-start="3"') && str_contains($b, 'column-count:3'));
     check('embed.php: stagger=false -> Stagger im Inline-Script deaktiviert', str_contains($b, 'if(false && document.querySelector(".smf-layout-grid"))'));
     SMF\Db::pdo()->exec('UPDATE widgets SET items_per_page = 10');
+    // globaler Override: initial_items=2 gewinnt über items_per_page=10 -> 2 Items, total/has_more im Payload
+    SMF\Settings::set('initial_items', 2);
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $d10 = json_decode($b, true);
+    check('initial_items=2 überschreibt Widget-ipp=10: 2 Items, total=6, has_more=true',
+        count($d10['items']) === 2 && ($d10['widget']['total'] ?? -1) === 6 && ($d10['widget']['has_more'] ?? false) === true);
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    check('embed.php: bei has_more -> „Weitere laden …“-Button sichtbar', str_contains($b, 'smf-more-btn'));
+    SMF\Settings::set('initial_items', 0);
     [$s, $bj5] = http('GET', "$app/widget.js");
     check('widget.js: smf-more-btn + max_columns + stagger aus Payload', str_contains($bj5, 'smf-more-btn') && str_contains($bj5, 'max_columns') && str_contains($bj5, 'stagger'));
     check('widget-extra.js: bindLoadMore vorhanden', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'bindLoadMore'));

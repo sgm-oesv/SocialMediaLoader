@@ -18,7 +18,8 @@ final class Widget
     public static function payload(array $widget, ?int $limit = null, int $start = 0): array
     {
         $disp = Settings::display();
-        $limit = $limit ?? ((int)$widget['items_per_page'] ?: $disp['initial_items']);
+        // globaler Override: initial_items > 0 gewinnt, sonst items_per_page des Widgets
+        $limit = $limit ?? ($disp['initial_items'] > 0 ? $disp['initial_items'] : (int)$widget['items_per_page']);
         $items = FeedService::widgetItems($widget, $limit, $start);
         return [
             'widget' => [
@@ -32,6 +33,7 @@ final class Widget
                 'stagger'      => $disp['stagger'],       // zufällige Sprünge an/aus
                 'load_more_batch' => $disp['load_more'],
                 'start'        => $start,
+                'total'        => FeedService::widgetItemCount($widget),
                 'has_more'     => FeedService::widgetHasMore($widget, $start + count($items)),
             ],
             'items' => $items,
@@ -107,7 +109,8 @@ final class Widget
     public static function renderDoc(array $widget, string $layout, string $theme): string
     {
         $disp = Settings::display();
-        $limit = max(1, min(50, (int)$widget['items_per_page'] ?: $disp['initial_items']));
+        // globaler Override: initial_items > 0 gewinnt, sonst items_per_page des Widgets
+        $limit = max(1, min(50, $disp['initial_items'] > 0 ? $disp['initial_items'] : (int)$widget['items_per_page']));
         $items = FeedService::widgetItems($widget, $limit);
         $css = (string)file_get_contents(__DIR__ . '/../public/assets/widget.css');
         $accent = Settings::buttonColor(); // validiertes Hex — überschreibt --accent

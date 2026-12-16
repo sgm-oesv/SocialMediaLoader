@@ -89,7 +89,8 @@ $editFeeds = $edit ? json_decode((string)$edit['feeds_json'], true) : ['all'];
         <option value="dark" <?= ($edit['theme'] ?? '') === 'dark' ? 'selected' : '' ?>>dunkel</option>
     </select>
     <label for="ipp">Beiträge pro Ausgabe (1–50)</label>
-    <input id="ipp" type="number" name="items_per_page" min="1" max="50" value="<?= (int)($edit['items_per_page'] ?? Settings::display()['initial_items']) ?>">
+    <?php $initDef = Settings::display()['initial_items']; ?>
+    <input id="ipp" type="number" name="items_per_page" min="1" max="50" value="<?= (int)($edit['items_per_page'] ?? ($initDef > 0 ? $initDef : 10)) ?>">
     <label style="font-weight:400"><input type="checkbox" name="show_avatar" <?= ($edit['show_avatar'] ?? 1) ? 'checked' : '' ?>> Avatare anzeigen</label>
     <label style="font-weight:400"><input type="checkbox" name="show_images" <?= ($edit['show_images'] ?? 1) ? 'checked' : '' ?>> Bilder anzeigen</label>
     <label style="font-weight:400"><input type="checkbox" name="show_likes" <?= ($edit['show_likes'] ?? 1) ? 'checked' : '' ?>> Likes anzeigen</label>

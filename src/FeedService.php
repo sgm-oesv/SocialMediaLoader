@@ -179,17 +179,23 @@ final class FeedService
         return array_map('intval', array_column($st->fetchAll(), 'id'));
     }
 
-    /** Gibt es mehr Items als die bereits $shown angezeigten? (für „Weitere laden …“) */
-    public static function widgetHasMore(array $widget, int $shown): bool
+    /** Gesamtzahl Items des Widgets (aktivierte Feeds). */
+    public static function widgetItemCount(array $widget): int
     {
         $feedIds = self::widgetFeedIds($widget);
         if (!$feedIds) {
-            return false;
+            return 0;
         }
         $in = rtrim(str_repeat('?,', count($feedIds)), ',');
         $st = Db::pdo()->prepare("SELECT COUNT(*) FROM items i JOIN feeds f ON f.id = i.feed_id WHERE i.feed_id IN ($in) AND f.enabled = 1");
         $st->execute($feedIds);
-        return (int)$st->fetchColumn() > $shown;
+        return (int)$st->fetchColumn();
+    }
+
+    /** Gibt es mehr Items als die bereits $shown angezeigten? (für „Weitere laden …“) */
+    public static function widgetHasMore(array $widget, int $shown): bool
+    {
+        return self::widgetItemCount($widget) > $shown;
     }
 
     /** Items eines Widgets (neueste zuerst, Limit + Offset für „Weitere laden …"). @return list<array<string,mixed>> */

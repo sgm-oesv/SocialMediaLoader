@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Widget-Anzeige (global): max. Spalten, Stagger, initial, Load-more-Batch
         Settings::set('max_columns', max(0, min(6, (int)($_POST['max_columns'] ?? 0))));
         Settings::set('stagger', !empty($_POST['stagger']));
-        Settings::set('initial_items', max(1, min(50, (int)($_POST['initial_items'] ?? 10))));
+        Settings::set('initial_items', max(0, min(50, (int)($_POST['initial_items'] ?? 0)))); // 0 = pro Widget
         Settings::set('load_more_batch', max(1, min(50, (int)($_POST['load_more_batch'] ?? 10))));
         // Passwort-Wechsel (alle Felder leer = unverändert)
         $pwOld = (string)($_POST['pw_old'] ?? '');
@@ -140,8 +140,8 @@ $labels = FeedService::networkLabels();
         <input type="number" name="max_columns" min="0" max="6" style="width:5rem" value="<?= $disp['max_columns'] ?>"></label>
     <label style="font-weight:400"><input type="checkbox" name="stagger" value="1" <?= $disp['stagger'] ? 'checked' : '' ?>>
         Posts mit zufälligen Sprüngen beginnen lassen (aus = gerade Oberkante)</label>
-    <label>Initial angezeigte Posts (Default für neue Widgets, 1–50)
-        <input type="number" name="initial_items" min="1" max="50" style="width:5rem" value="<?= $disp['initial_items'] ?>"></label>
+    <label>Initial angezeigte Posts — global für alle Widgets (0 = pro Widget unter „Beiträge pro Ausgabe“, 1–50)
+        <input type="number" name="initial_items" min="0" max="50" style="width:5rem" value="<?= $disp['initial_items'] ?>"></label>
     <label>Posts pro Klick auf „Weitere laden …“ (1–50)
         <input type="number" name="load_more_batch" min="1" max="50" style="width:5rem" value="<?= $disp['load_more'] ?>"></label>
 

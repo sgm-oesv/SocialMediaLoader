@@ -76,7 +76,7 @@ final class Settings
         return [
             'max_columns'   => max(0, min(6, (int)self::get('max_columns', 0))),       // 0 = automatisch
             'stagger'       => (bool)self::get('stagger', true),                      // zufällige Sprünge (20-80 px) an/aus
-            'initial_items' => max(1, min(50, (int)self::get('initial_items', 10))), // initial angezeigte Posts (Default für neue Widgets)
+            'initial_items' => max(0, min(50, (int)self::get('initial_items', 0))), // 0 = pro Widget (items_per_page), sonst globaler Override
             'load_more'     => max(1, min(50, (int)self::get('load_more_batch', 10))), // Posts pro Klick auf „Weitere laden …“
         ];
     }

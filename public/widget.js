@@ -241,12 +241,14 @@
             if (hasLast || !numbered.length) wrap.appendChild(renderNewsletter(nl, nlSuccess));
         }
         // „Weitere laden …“-Button nach dem letzten Post (gleich breit wie die Karten)
-        if (data.widget && data.widget.has_more) {
+        var w0 = data.widget || {};
+        var hasMore = w0.has_more || (typeof w0.total === 'number' && w0.total > items.length);
+        if (hasMore) {
             var mb = el('button', 'smf-more-btn', 'Weitere laden …');
             mb.type = 'button';
             mb.setAttribute('data-url', base + '/feed.php?token=' + encodeURIComponent(token));
-            mb.setAttribute('data-start', String((data.widget.start || 0) + items.length));
-            mb.setAttribute('data-limit', String(data.widget.load_more_batch || 10));
+            mb.setAttribute('data-start', String((w0.start || 0) + items.length));
+            mb.setAttribute('data-limit', String(w0.load_more_batch || 10));
             wrap.appendChild(mb);
         }
         box.appendChild(wrap);
