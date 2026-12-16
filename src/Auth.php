@@ -104,6 +104,23 @@ final class Auth
         return true;
     }
 
+    /** Passwort ändern (altes prüfen, neues setzen). @return true|string true bei Erfolg, sonst Fehlermeldung */
+    public static function changePassword(int $userId, string $old, string $new)
+    {
+        if (mb_strlen($new) < 8) {
+            return 'Neues Passwort zu kurz (min. 8 Zeichen).';
+        }
+        $st = Db::pdo()->prepare('SELECT password_hash FROM users WHERE id = ?');
+        $st->execute([$userId]);
+        $u = $st->fetch();
+        if (!$u || !password_verify($old, (string)$u['password_hash'])) {
+            return 'Aktuelles Passwort falsch.';
+        }
+        Db::pdo()->prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+            ->execute([password_hash($new, PASSWORD_DEFAULT), $userId]);
+        return true;
+    }
+
     public static function logout(): void
     {
         self::start();

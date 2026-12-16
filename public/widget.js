@@ -214,6 +214,9 @@
         var bc = data.widget && data.widget.button_color;
         if (bc && /^#[0-9a-fA-F]{6}$/.test(bc)) box.style.setProperty('--accent', bc);
         var wrap = el('div', 'smf-items');
+        // maximale Spaltenanzahl aus den Admin-Settings (0 = automatisch) — nur Grid/Masonry
+        var maxCols = data.widget && parseInt(data.widget.max_columns, 10);
+        if (layout === 'grid' && maxCols > 0) wrap.style.columnCount = String(maxCols);
         var items = data.items || [];
         var n = items.length;
         var socials = (data.widget && data.widget.socials) || [];
@@ -237,12 +240,23 @@
             }
             if (hasLast || !numbered.length) wrap.appendChild(renderNewsletter(nl, nlSuccess));
         }
+        // „Weitere laden …“-Button nach dem letzten Post (gleich breit wie die Karten)
+        if (data.widget && data.widget.has_more) {
+            var mb = el('button', 'smf-more-btn', 'Weitere laden …');
+            mb.type = 'button';
+            mb.setAttribute('data-url', base + '/feed.php?token=' + encodeURIComponent(token));
+            mb.setAttribute('data-start', String((data.widget.start || 0) + items.length));
+            mb.setAttribute('data-limit', String(data.widget.load_more_batch || 10));
+            wrap.appendChild(mb);
+        }
         box.appendChild(wrap);
 
         if (window.SMF) {
             SMF.bindLightbox(box);
             SMF.bindImageLinks(box); // Bild -> externer Beitrag in neuem Fenster
-            if (layout === 'grid') {
+            if (SMF.bindLoadMore) SMF.bindLoadMore(box); // „Weitere laden …“ per Script nachladen
+            var stagger = !data.widget || data.widget.stagger !== false; // Admin-Setting: zufällige Sprünge an/aus
+            if (layout === 'grid' && stagger) {
                 // erste Karte pro Spalte um 20/40/60/80 px versetzen (keine glatte Oberkante)
                 requestAnimationFrame(function () { window.SMF && SMF.staggerColumns(box); });
                 window.addEventListener('load', function () { window.SMF && SMF.staggerColumns(box); });

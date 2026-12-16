@@ -93,3 +93,8 @@
   .smf-newsletter-form input[type=email]{min-width:0;flex:1 1 9rem}
   .smf-newsletter-form .smf-btn{flex:0 0 auto}
 }
+
+/* „Weitere laden …“-Button (gleiche Breite wie die Karten) */
+.smf-more-btn{display:block;width:100%;margin-top:.9rem;padding:.6rem;border:1px solid var(--line);border-radius:.7rem;background:var(--card);color:var(--accent);font-weight:600;font-size:.9rem;cursor:pointer;text-align:center}
+.smf-more-btn:hover{filter:brightness(1.03)}
+.smf-more-btn:disabled{opacity:.6;cursor:wait}

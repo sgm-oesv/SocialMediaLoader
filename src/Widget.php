@@ -14,9 +14,12 @@ final class Widget
         return $row ?: null;
     }
 
-    /** @return array{widget:array<string,mixed>,items:list<array<string,mixed>>} */
-    public static function payload(array $widget, ?int $limit = null): array
+    /** @return array{widget:array<string,mixed>,items:list<array<string,mixed>>,items_html:string} */
+    public static function payload(array $widget, ?int $limit = null, int $start = 0): array
     {
+        $disp = Settings::display();
+        $limit = $limit ?? ((int)$widget['items_per_page'] ?: $disp['initial_items']);
+        $items = FeedService::widgetItems($widget, $limit, $start);
         return [
             'widget' => [
                 'name'         => (string)$widget['name'],
@@ -25,8 +28,14 @@ final class Widget
                 'button_color' => Settings::buttonColor(),
                 'socials'      => Settings::socials(),
                 'newsletter'   => Settings::newsletter(),
+                'max_columns'  => $disp['max_columns'],   // 0 = automatisch
+                'stagger'      => $disp['stagger'],       // zufällige Sprünge an/aus
+                'load_more_batch' => $disp['load_more'],
+                'start'        => $start,
+                'has_more'     => FeedService::widgetHasMore($widget, $start + count($items)),
             ],
-            'items' => FeedService::widgetItems($widget, $limit),
+            'items' => $items,
+            'items_html' => self::itemsOnlyHtml($items, $widget), // escaped Fragment fürs Nachladen
         ];
     }
 
@@ -87,7 +96,7 @@ final class Widget
         }
         $out = '<article class="smf-item smf-social-card"><div class="smf-social-title">Folge uns …</div><div class="smf-social-icons">';
         foreach ($socials as $s) {
-            $card .= '<a class="smf-social-link" href="' . Util::e($s['url']) . '" target="_blank" rel="noopener noreferrer"'
+            $out .= '<a class="smf-social-link" href="' . Util::e($s['url']) . '" target="_blank" rel="noopener noreferrer"'
                 . ' title="' . Util::e($s['label']) . '" aria-label="' . Util::e($s['label']) . '">'
                 . self::socialIcon($s['network']) . '</a>';
         }
@@ -97,13 +106,23 @@ final class Widget
     /** Komplettes HTML-Dokument fürs iframe (embed.php). Alle Feed-Daten escaped. */
     public static function renderDoc(array $widget, string $layout, string $theme): string
     {
-        $items = FeedService::widgetItems($widget);
+        $disp = Settings::display();
+        $limit = max(1, min(50, (int)$widget['items_per_page'] ?: $disp['initial_items']));
+        $items = FeedService::widgetItems($widget, $limit);
         $css = (string)file_get_contents(__DIR__ . '/../public/assets/widget.css');
         $accent = Settings::buttonColor(); // validiertes Hex — überschreibt --accent
         $name = Util::e($widget['name']);
         $layout = in_array($layout, ['list', 'grid', 'carousel'], true) ? $layout : (string)$widget['layout'];
         $theme = in_array($theme, ['light', 'dark'], true) ? $theme : (string)$widget['theme'];
         $html = self::itemsHtml($items, $widget, $layout);
+        // „Weitere laden …“-Button nach dem letzten Post (nur wenn es mehr gibt)
+        if (FeedService::widgetHasMore($widget, count($items))) {
+            $html .= '<button type="button" class="smf-more-btn" data-url="feed.php?token=' . Util::e($widget['token']) . '"'
+                . ' data-start="' . count($items) . '" data-limit="' . $disp['load_more'] . '">Weitere laden …</button>';
+        }
+        // Spaltenanzahl auf Admin-Vorgabe begrenzen (nur Grid/Masonry)
+        $itemsStyle = ($disp['max_columns'] > 0 && $layout === 'grid') ? ' style="column-count:' . $disp['max_columns'] . '"' : '';
+        $staggerJs = $disp['stagger'] ? 'true' : 'false';
         // Widget-Name wird NICHT mehr oben ausgegeben (nur noch als <title> der iframe-Seite)
 
         return '<!doctype html><html lang="de"><head><meta charset="utf-8">'
@@ -113,12 +132,12 @@ final class Widget
             . '<style>' . $css . '</style>'
             . '<style>.smf-widget{--accent:' . $accent . '}</style></head><body class="smf-body">'
             . '<div class="smf-widget smf-layout-' . Util::e($layout) . ' smf-theme-' . Util::e($theme) . '">'
-            . '<div class="smf-items">' . $html . '</div>'
+            . '<div class="smf-items"' . $itemsStyle . '>' . $html . '</div>'
             . '<footer class="smf-foot"><a href="https://github.com/sgm-oesv/SocialMediaLoader" target="_blank" rel="noopener noreferrer">SocialMediaLoader</a></footer>'
             . '</div>'
             . '<script src="assets/widget-extra.js"></script>'
-            . '<script>if(window.SMF){SMF.bindLightbox(document);SMF.bindImageLinks(document);var w=document.querySelector(".smf-widget");'
-            . 'if(document.querySelector(".smf-layout-grid")){requestAnimationFrame(function(){SMF.staggerColumns(w)});window.addEventListener("load",function(){SMF.staggerColumns(w)});}'
+            . '<script>if(window.SMF){SMF.bindLightbox(document);SMF.bindImageLinks(document);if(SMF.bindLoadMore){SMF.bindLoadMore(document);}var w=document.querySelector(".smf-widget");'
+            . 'if(' . $staggerJs . ' && document.querySelector(".smf-layout-grid")){requestAnimationFrame(function(){SMF.staggerColumns(w)});window.addEventListener("load",function(){SMF.staggerColumns(w)});}'
             . 'if(document.querySelector(".smf-layout-carousel")){SMF.staggerRow(w);}'
             . 'Array.prototype.forEach.call(document.querySelectorAll(".smf-more"),function(b){b.addEventListener("click",function(){b.parentNode.textContent=b.getAttribute("data-full")||"";});});}'
             . '</script></body></html>';
@@ -136,14 +155,15 @@ final class Widget
         return '';
     }
 
-    /** @param list<array<string,mixed>> $items @param array<string,mixed> $widget */
-    public static function itemsHtml(array $items, array $widget, string $layout = 'list'): string
+    /** Nur die Beitragskarten (ohne Social-/Newsletter-Karten) — für „Weitere laden …“. */
+    public static function itemsOnlyHtml(array $items, array $widget): string
     {
-        if (!$items) {
-            $empty = '<p class="smf-empty">Zurzeit keine Beiträge.</p>';
-            $nl = self::newsletterCardHtml();
-            return $nl !== '' ? $empty . $nl : $empty;
-        }
+        return implode('', self::itemCards($items, $widget));
+    }
+
+    /** @param list<array<string,mixed>> $items @param array<string,mixed> $widget @return list<string> */
+    private static function itemCards(array $items, array $widget): array
+    {
         $showImages = (int)($widget['show_images'] ?? 1);
         $showLikes  = (int)($widget['show_likes'] ?? 1);
         $showNet    = (int)($widget['show_network'] ?? 1);
@@ -190,6 +210,18 @@ final class Widget
                 . '</footer></article>';
             $cards[] = $card;
         }
+        return $cards;
+    }
+
+    /** @param list<array<string,mixed>> $items @param array<string,mixed> $widget */
+    public static function itemsHtml(array $items, array $widget, string $layout = 'list'): string
+    {
+        if (!$items) {
+            $empty = '<p class="smf-empty">Zurzeit keine Beiträge.</p>';
+            $nl = self::newsletterCardHtml();
+            return $nl !== '' ? $empty . $nl : $empty;
+        }
+        $cards = self::itemCards($items, $widget);
         $n = count($cards);
         // „Folge uns …“-Karte an 2. Stelle und als vor-vorletztes Element
         if ($n >= 2) { array_splice($cards, 1, 0, [self::socialCardHtml()]); }

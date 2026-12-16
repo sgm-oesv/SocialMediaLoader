@@ -161,8 +161,8 @@ final class FeedService
         return $out;
     }
 
-    /** Items eines Widgets (neueste zuerst, Limit). @return list<array<string,mixed>> */
-    public static function widgetItems(array $widget, ?int $limit = null): array
+    /** Feed-IDs eines Widgets (nur aktivierte Feeds). @return list<int> */
+    private static function widgetFeedIds(array $widget): array
     {
         $pdo = Db::pdo();
         $feedIds = json_decode((string)$widget['feeds_json'], true);
@@ -171,17 +171,38 @@ final class FeedService
         }
         if ($feedIds === ['all']) {
             $st = $pdo->query('SELECT id FROM feeds WHERE enabled = 1');
-            $feedIds = array_map('intval', array_column($st->fetchAll(), 'id'));
-        } else {
-            $feedIds = array_map('intval', $feedIds);
-            $st = $pdo->prepare('SELECT id FROM feeds WHERE enabled = 1 AND id IN (' . rtrim(str_repeat('?,', count($feedIds)), ',') . ')');
-            $st->execute($feedIds);
-            $feedIds = array_map('intval', array_column($st->fetchAll(), 'id'));
+            return array_map('intval', array_column($st->fetchAll(), 'id'));
         }
+        $feedIds = array_map('intval', $feedIds);
+        $st = $pdo->prepare('SELECT id FROM feeds WHERE enabled = 1 AND id IN (' . rtrim(str_repeat('?,', count($feedIds)), ',') . ')');
+        $st->execute($feedIds);
+        return array_map('intval', array_column($st->fetchAll(), 'id'));
+    }
+
+    /** Gibt es mehr Items als die bereits $shown angezeigten? (für „Weitere laden …“) */
+    public static function widgetHasMore(array $widget, int $shown): bool
+    {
+        $feedIds = self::widgetFeedIds($widget);
+        if (!$feedIds) {
+            return false;
+        }
+        $in = rtrim(str_repeat('?,', count($feedIds)), ',');
+        $st = Db::pdo()->prepare("SELECT COUNT(*) FROM items i JOIN feeds f ON f.id = i.feed_id WHERE i.feed_id IN ($in) AND f.enabled = 1");
+        $st->execute($feedIds);
+        return (int)$st->fetchColumn() > $shown;
+    }
+
+    /** Items eines Widgets (neueste zuerst, Limit + Offset für „Weitere laden …"). @return list<array<string,mixed>> */
+    public static function widgetItems(array $widget, ?int $limit = null, int $start = 0): array
+    {
+        $pdo = Db::pdo();
+        $feedIds = self::widgetFeedIds($widget);
         if (!$feedIds) {
             return [];
         }
         $limit = max(1, min(50, $limit ?? (int)$widget['items_per_page']));
+        $start = max(0, $start);
+        $fetch = $limit + $start; // genug holen, dann auf [start, start+limit) slicen
         $in = rtrim(str_repeat('?,', count($feedIds)), ',');
         $weights = Settings::weights();
         $totalW = array_sum($weights);
@@ -199,7 +220,7 @@ final class FeedService
             foreach ($byNet as $net => $ids) {
                 $inN = rtrim(str_repeat('?,', count($ids)), ',');
                 $st = $pdo->prepare("SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
-                    . "WHERE i.feed_id IN ($inN) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit");
+                    . "WHERE i.feed_id IN ($inN) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $fetch");
                 $st->execute($ids);
                 $rowsN = $st->fetchAll();
                 if ($rowsN) {
@@ -209,9 +230,9 @@ final class FeedService
             if (count($netRows) > $limit) {
                 // mehr Kanäle als Plätze -> global Neuestes
                 $st = $pdo->prepare("SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
-                    . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit");
+                    . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $fetch");
                 $st->execute($feedIds);
-                $rows = $st->fetchAll();
+                $rows = array_slice($st->fetchAll(), $start, $limit);
             } else {
                 $rest = $limit - count($netRows);
                 $picked = [];
@@ -220,27 +241,26 @@ final class FeedService
                     $picked = array_merge($picked, array_slice($rowsN, 0, 1 + $extra));
                 }
                 usort($picked, static fn($a, $b) => [$b['published_at'], $b['id']] <=> [$a['published_at'], $a['id']]);
-                $rows = array_slice($picked, 0, $limit);
                 // Auffüllen (Rundung / zu wenige Items): global Neuestes nachziehen
-                if (count($rows) < $limit) {
+                if (count($picked) < $start + $limit) {
                     $st = $pdo->prepare("SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
-                        . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit");
+                        . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $fetch");
                     $st->execute($feedIds);
-                    $have = array_map('intval', array_column($rows, 'id'));
+                    $have = array_map('intval', array_column($picked, 'id'));
                     foreach ($st->fetchAll() as $r) {
-                        if (count($rows) >= $limit) { break; }
-                        if (!in_array((int)$r['id'], $have, true)) { $rows[] = $r; }
+                        if (count($picked) >= $start + $limit) { break; }
+                        if (!in_array((int)$r['id'], $have, true)) { $picked[] = $r; }
                     }
-                    usort($rows, static fn($a, $b) => [$b['published_at'], $b['id']] <=> [$a['published_at'], $a['id']]);
-                    $rows = array_slice($rows, 0, $limit);
+                    usort($picked, static fn($a, $b) => [$b['published_at'], $b['id']] <=> [$a['published_at'], $a['id']]);
                 }
+                $rows = array_slice($picked, $start, $limit);
             }
         } else {
             $sql = "SELECT i.*, f.network, f.label AS feed_label FROM items i JOIN feeds f ON f.id = i.feed_id "
-                . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $limit";
+                . "WHERE i.feed_id IN ($in) AND f.enabled = 1 ORDER BY i.published_at DESC, i.id DESC LIMIT $fetch";
             $st = $pdo->prepare($sql);
             $st->execute($feedIds);
-            $rows = $st->fetchAll();
+            $rows = array_slice($st->fetchAll(), $start, $limit);
         }
         $out = [];
         foreach ($rows as $r) {

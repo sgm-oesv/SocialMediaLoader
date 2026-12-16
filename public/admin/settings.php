@@ -37,6 +37,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Positionen komma-separiert (z. B. "1,5"); nur Ziffern/Trennzeichen zulassen
         Settings::set('newsletter_positions', preg_replace('/[^0-9,;]/', '', (string)($_POST['newsletter_positions'] ?? '')));
         Settings::set('newsletter_success_text', trim((string)($_POST['newsletter_success_text'] ?? ''))); // leer = Default-Text
+        // Widget-Anzeige (global): max. Spalten, Stagger, initial, Load-more-Batch
+        Settings::set('max_columns', max(0, min(6, (int)($_POST['max_columns'] ?? 0))));
+        Settings::set('stagger', !empty($_POST['stagger']));
+        Settings::set('initial_items', max(1, min(50, (int)($_POST['initial_items'] ?? 10))));
+        Settings::set('load_more_batch', max(1, min(50, (int)($_POST['load_more_batch'] ?? 10))));
+        // Passwort-Wechsel (alle Felder leer = unverändert)
+        $pwOld = (string)($_POST['pw_old'] ?? '');
+        $pwNew = (string)($_POST['pw_new'] ?? '');
+        $pwNew2 = (string)($_POST['pw_new2'] ?? '');
+        if ($pwOld !== '' || $pwNew !== '' || $pwNew2 !== '') {
+            if ($pwNew !== $pwNew2) {
+                $flash = ['error', 'Passwort nicht geändert: neues Passwort stimmt nicht überein.'];
+            } else {
+                $u = Auth::user();
+                $res = $u ? Auth::changePassword((int)$u['id'], $pwOld, $pwNew) : 'Nicht eingeloggt.';
+                $flash = $res === true ? ['ok', 'Einstellungen gespeichert. Passwort geändert.'] : ['error', 'Passwort nicht geändert: ' . $res];
+            }
+        }
     }
     if ($form === '' || $form === 'networks') {
         // Kanal-Gewichtung (% pro Netzwerk, 0-100; alle 0 = gleichmäßige Verteilung)
@@ -64,7 +82,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Settings::set('network.' . $n, $cfg);
         }
     }
-    AdminPage::flash('ok', 'Einstellungen gespeichert.');
+    if (!isset($flash)) {
+        $flash = ['ok', 'Einstellungen gespeichert.'];
+    }
+    AdminPage::flash($flash[0], $flash[1]);
     header('Location: settings.php');
     exit;
 }
@@ -112,6 +133,23 @@ $labels = FeedService::networkLabels();
     <label>E-Mail-Feldname <input type="text" name="newsletter_email_name" value="<?= Util::e($nl['email_name']) ?>" placeholder="email"></label>
     <label>Zusätzliche versteckte Felder (HTML, z. B. cHash/__referrer — Admin-Input, wird 1:1 ins Formular übernommen)
         <textarea name="newsletter_hidden" rows="4" style="width:100%"><?= Util::e($nl['hidden']) ?></textarea></label>
+
+    <h3>Widget-Anzeige</h3>
+    <?php $disp = Settings::display(); ?>
+    <label>Maximale Spaltenanzahl im Raster (0 = automatisch)
+        <input type="number" name="max_columns" min="0" max="6" style="width:5rem" value="<?= $disp['max_columns'] ?>"></label>
+    <label style="font-weight:400"><input type="checkbox" name="stagger" value="1" <?= $disp['stagger'] ? 'checked' : '' ?>>
+        Posts mit zufälligen Sprüngen beginnen lassen (aus = gerade Oberkante)</label>
+    <label>Initial angezeigte Posts (Default für neue Widgets, 1–50)
+        <input type="number" name="initial_items" min="1" max="50" style="width:5rem" value="<?= $disp['initial_items'] ?>"></label>
+    <label>Posts pro Klick auf „Weitere laden …“ (1–50)
+        <input type="number" name="load_more_batch" min="1" max="50" style="width:5rem" value="<?= $disp['load_more'] ?>"></label>
+
+    <h3>Passwort ändern</h3>
+    <label>Aktuelles Passwort <input type="password" name="pw_old" autocomplete="current-password"></label>
+    <label>Neues Passwort (min. 8 Zeichen) <input type="password" name="pw_new" autocomplete="new-password"></label>
+    <label>Neues Passwort wiederholen <input type="password" name="pw_new2" autocomplete="new-password"></label>
+    <p class="muted">Leer lassen = Passwort unverändert.</p>
     <button type="submit">Speichern</button>
 </form>
 </div>

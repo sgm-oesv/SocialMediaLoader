@@ -353,6 +353,42 @@ try {
     SMF\Settings::set('newsletter_enabled', false);
     SMF\Settings::set('newsletter_positions', '');
 
+    // --- Anzeige-Settings, Load-more, Passwort-Wechsel, iframe-Ausbau ---
+    [$s, $b] = http('GET', "$app/admin/settings.php", null, $jar);
+    $csrf3 = csrfFrom($b);
+    http('POST', "$app/admin/settings.php", ['csrf' => $csrf3, 'smf_form' => 'general', 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => '', 'max_columns' => '3', 'initial_items' => '4', 'load_more_batch' => '2'], $jar);
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $d7 = json_decode($b, true);
+    check('Payload: max_columns=3, stagger=false (nicht gesetzt), load_more_batch=2',
+        ($d7['widget']['max_columns'] ?? null) === 3 && ($d7['widget']['stagger'] ?? null) === false && ($d7['widget']['load_more_batch'] ?? null) === 2);
+    [$s, $b] = http('GET', "$app/feed.php?token=$token&start=4&limit=2");
+    $d8 = json_decode($b, true);
+    check('feed.php: start=4&limit=2 -> 2 Items ab Offset, items_html-Fragment vorhanden',
+        count($d8['items'] ?? []) === 2 && ($d8['widget']['start'] ?? -1) === 4 && !empty($d8['items_html']));
+    SMF\Db::pdo()->exec('UPDATE widgets SET items_per_page = 3');
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $d9 = json_decode($b, true);
+    check('feed.php: has_more=true bei 3 von 6 Items', ($d9['widget']['has_more'] ?? false) === true && count($d9['items']) === 3);
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    check('embed.php: „Weitere laden …“-Button (data-start=3) + column-count:3 (max_columns)',
+        str_contains($b, 'smf-more-btn') && str_contains($b, 'data-start="3"') && str_contains($b, 'column-count:3'));
+    check('embed.php: stagger=false -> Stagger im Inline-Script deaktiviert', str_contains($b, 'if(false && document.querySelector(".smf-layout-grid"))'));
+    SMF\Db::pdo()->exec('UPDATE widgets SET items_per_page = 10');
+    [$s, $bj5] = http('GET', "$app/widget.js");
+    check('widget.js: smf-more-btn + max_columns + stagger aus Payload', str_contains($bj5, 'smf-more-btn') && str_contains($bj5, 'max_columns') && str_contains($bj5, 'stagger'));
+    check('widget-extra.js: bindLoadMore vorhanden', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'bindLoadMore'));
+    check('widget.css: .smf-more-btn Styles', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-more-btn'));
+    [$s, $b] = http('GET', "$app/admin/widgets.php", null, $jar);
+    check('widgets.php: iframe nicht mehr angeboten, nur JS-Snippet', !str_contains($b, 'embed.php?token=') && str_contains($b, 'widget.js?token='));
+    // Passwort-Wechsel: neu einloggen mit neuem Passwort, altes schlägt fehl
+    http('POST', "$app/admin/settings.php", ['csrf' => $csrf3, 'smf_form' => 'general', 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => '', 'pw_old' => 'geheim123', 'pw_new' => 'neu12345', 'pw_new2' => 'neu12345'], $jar);
+    [$s, $lb] = http('GET', "$app/admin/login.php", null, []);
+    [$s2] = http('POST', "$app/admin/login.php", ['csrf' => csrfFrom($lb), 'username' => 'admin', 'password' => 'neu12345'], []);
+    check('Passwort-Wechsel: neues Passwort loggt ein (302)', $s2 === 302);
+    [$s, $lb] = http('GET', "$app/admin/login.php", null, []);
+    [$s3] = http('POST', "$app/admin/login.php", ['csrf' => csrfFrom($lb), 'username' => 'admin', 'password' => 'geheim123'], []);
+    check('Passwort-Wechsel: altes Passwort abgelehnt (kein 302)', $s3 !== 302);
+
     [$s] = http('GET', "$app/cron.php?key=falsch");
     check('cron mit falschem Key -> 401', $s === 401);
     [$s, $b] = http('GET', "$app/cron.php?key=testkey");

@@ -89,7 +89,7 @@ $editFeeds = $edit ? json_decode((string)$edit['feeds_json'], true) : ['all'];
         <option value="dark" <?= ($edit['theme'] ?? '') === 'dark' ? 'selected' : '' ?>>dunkel</option>
     </select>
     <label for="ipp">Beiträge pro Ausgabe (1–50)</label>
-    <input id="ipp" type="number" name="items_per_page" min="1" max="50" value="<?= (int)($edit['items_per_page'] ?? 10) ?>">
+    <input id="ipp" type="number" name="items_per_page" min="1" max="50" value="<?= (int)($edit['items_per_page'] ?? Settings::display()['initial_items']) ?>">
     <label style="font-weight:400"><input type="checkbox" name="show_avatar" <?= ($edit['show_avatar'] ?? 1) ? 'checked' : '' ?>> Avatare anzeigen</label>
     <label style="font-weight:400"><input type="checkbox" name="show_images" <?= ($edit['show_images'] ?? 1) ? 'checked' : '' ?>> Bilder anzeigen</label>
     <label style="font-weight:400"><input type="checkbox" name="show_likes" <?= ($edit['show_likes'] ?? 1) ? 'checked' : '' ?>> Likes anzeigen</label>
@@ -104,9 +104,7 @@ $editFeeds = $edit ? json_decode((string)$edit['feeds_json'], true) : ['all'];
 <div class="card">
     <strong><?= Util::e($w['name']) ?></strong> <span class="muted"><?= Util::e($w['layout']) ?>/<?= Util::e($w['theme']) ?> · <?= (int)$w['items_per_page'] ?> Beiträge</span>
     <p class="muted">Token: <code><?= Util::e($w['token']) ?></code></p>
-    <h2 style="margin-top:.6rem">iframe</h2>
-    <pre class="snippet">&lt;iframe src="<?= Util::e($base) ?>/embed.php?token=<?= Util::e($w['token']) ?>" width="100%" height="600" style="border:0" loading="lazy"&gt;&lt;/iframe&gt;</pre>
-    <h2>JavaScript</h2>
+    <h2 style="margin-top:.6rem">JavaScript-Einbettung</h2>
     <pre class="snippet">&lt;div id="smf-<?= (int)$w['id'] ?>"&gt;&lt;/div&gt;
 &lt;script src="<?= Util::e($base) ?>/widget.js?token=<?= Util::e($w['token']) ?>" data-target="#smf-<?= (int)$w['id'] ?>" data-layout="<?= Util::e($w['layout']) ?>" data-theme="<?= Util::e($w['theme']) ?>" async&gt;&lt;/script&gt;</pre>
     <p class="muted">JSON-Endpunkt: <code><?= Util::e($base) ?>/feed.php?token=<?= Util::e($w['token']) ?></code></p>

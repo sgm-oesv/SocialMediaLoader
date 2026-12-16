@@ -156,9 +156,47 @@ window.SMF = window.SMF || {};
         });
     }
 
+    // „Weitere laden …“-Button: lädt per fetch die nächsten Posts (JSON mit items_html) und hängt sie an
+    function bindLoadMore(root) {
+        Array.prototype.forEach.call(root.querySelectorAll('.smf-more-btn'), function (btn) {
+            btn.addEventListener('click', function () {
+                var url = btn.getAttribute('data-url') || '';
+                var start = parseInt(btn.getAttribute('data-start') || '0', 10);
+                var limit = parseInt(btn.getAttribute('data-limit') || '10', 10);
+                if (!url) return;
+                btn.disabled = true;
+                btn.textContent = 'Lädt …';
+                fetch(url + '&start=' + start + '&limit=' + limit, { credentials: 'omit' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) {
+                        if (data && data.items_html) {
+                            btn.insertAdjacentHTML('beforebegin', data.items_html);
+                        }
+                        var got = (data && data.items) ? data.items.length : 0;
+                        btn.setAttribute('data-start', String(start + got));
+                        if (data && data.has_more && got > 0) {
+                            btn.disabled = false;
+                            btn.textContent = 'Weitere laden …';
+                            if (window.SMF && SMF.staggerColumns && root.querySelector('.smf-layout-grid')) {
+                                try { SMF.staggerColumns(root); } catch (e) {}
+                            }
+                        } else {
+                            if (btn.parentNode) btn.parentNode.removeChild(btn);
+                        }
+                        if (window.SMF && SMF.bindLightbox) { SMF.bindLightbox(root); SMF.bindImageLinks(root); }
+                    })
+                    .catch(function () {
+                        btn.disabled = false;
+                        btn.textContent = 'Weitere laden …';
+                    });
+            });
+        });
+    }
+
     window.SMF.staggerColumns = staggerColumns;
     window.SMF.staggerRow = staggerRow;
     window.SMF.openLightbox = openLightbox;
     window.SMF.bindLightbox = bindLightbox;
+    window.SMF.bindLoadMore = bindLoadMore;
     window.SMF.bindImageLinks = bindImageLinks;
 })();

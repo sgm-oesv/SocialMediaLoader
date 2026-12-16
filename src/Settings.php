@@ -70,6 +70,17 @@ final class Settings
         return $out;
     }
 
+    /** Anzeige-Defaults fürs Widget (Admin-Einstellungen). @return array{max_columns:int,stagger:bool,initial_items:int,load_more:int} */
+    public static function display(): array
+    {
+        return [
+            'max_columns'   => max(0, min(6, (int)self::get('max_columns', 0))),       // 0 = automatisch
+            'stagger'       => (bool)self::get('stagger', true),                      // zufällige Sprünge (20-80 px) an/aus
+            'initial_items' => max(1, min(50, (int)self::get('initial_items', 10))), // initial angezeigte Posts (Default für neue Widgets)
+            'load_more'     => max(1, min(50, (int)self::get('load_more_batch', 10))), // Posts pro Klick auf „Weitere laden …“
+        ];
+    }
+
     /** Newsletter-Einbindung im Widget. @return array{enabled:bool,action:string,title:string,email_name:string,hidden:string,positions:list<int>} */
     public static function newsletter(): array
     {
