@@ -174,7 +174,10 @@ window.SMF = window.SMF || {};
                         }
                         var got = (data && data.items) ? data.items.length : 0;
                         btn.setAttribute('data-start', String(start + got));
-                        if (data && data.has_more && got > 0) {
+                        // has_more/total liegen im Payload unter data.widget (NICHT top-level!)
+                        var w = (data && data.widget) || {};
+                        var more = w.has_more || (typeof w.total === 'number' && w.total > start + got);
+                        if (more && got > 0) {
                             btn.disabled = false;
                             btn.textContent = 'Weitere laden …';
                             if (window.SMF && SMF.staggerColumns && root.querySelector('.smf-layout-grid')) {

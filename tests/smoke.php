@@ -386,6 +386,7 @@ try {
     [$s, $bj5] = http('GET', "$app/widget.js");
     check('widget.js: smf-more-btn + max_columns + stagger aus Payload', str_contains($bj5, 'smf-more-btn') && str_contains($bj5, 'max_columns') && str_contains($bj5, 'stagger'));
     check('widget-extra.js: bindLoadMore vorhanden', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'bindLoadMore'));
+    check('widget-extra.js: bindLoadMore liest has_more aus data.widget (nicht top-level)', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'w.has_more'));
     check('widget.css: .smf-more-btn Styles', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-more-btn'));
     [$s, $b] = http('GET', "$app/admin/widgets.php", null, $jar);
     check('widgets.php: iframe nicht mehr angeboten, nur JS-Snippet', !str_contains($b, 'embed.php?token=') && str_contains($b, 'widget.js?token='));
