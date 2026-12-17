@@ -52,7 +52,7 @@
 .smf-lb-close{position:absolute;top:.5rem;right:.6rem;z-index:2;width:2rem;height:2rem;border:0;border-radius:50%;background:var(--line);color:var(--fg);font-size:1.1rem;line-height:1;cursor:pointer}
 .smf-lb-card img,.smf-lb-card iframe{display:block;width:100%;border-radius:.5rem;background:#000}
 .smf-lb-card iframe{aspect-ratio:16/9;border:0}
-.smf-lb-card .smf-meta{margin:.6rem 0 .2rem}
+.smf-lb-card .smf-meta{margin:.6rem 0 .2rem;padding-right:2.4rem} /* Datum rückt vor den Close-Button */
 .smf-lb-text{white-space:pre-wrap;word-break:break-word;margin:.4rem 0}
 .smf-lb-foot{display:flex;gap:.8rem;align-items:center;margin-top:.6rem}
 
@@ -106,3 +106,8 @@
 .smf-soc{display:inline-flex;line-height:0;margin-left:.4rem}
 .smf-soc svg{width:18px;height:18px;border-radius:50%}
 .smf-soc:hover svg{opacity:.85}
+
+/* Badge + Kanal-Icon verschmolzen zu einem Link (Karte + Lightbox) */
+.smf-badge-link{display:inline-flex;align-items:center;gap:.35rem;text-decoration:none;color:inherit}
+.smf-badge-link .smf-soc{margin-left:0;display:inline-flex;line-height:0}
+.smf-badge-link:hover .smf-badge{filter:brightness(1.08)}

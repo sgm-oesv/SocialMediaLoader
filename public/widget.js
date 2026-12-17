@@ -123,14 +123,20 @@
         // 2) Quelle-Label (Badge) + Datum — darüber steht nichts mehr außer ggf. dem Bild
         var head = el('header', 'smf-item-head');
         var meta = el('div', 'smf-meta');
-        meta.appendChild(el('span', 'smf-badge', NET_LABEL[it.network] || it.network));
-        var soc = SOC[it.network]; // Social-Link des Kanals aus den Einstellungen in die Karte verlinken
+        // Badge + Kanal-Icon verschmolzen zu EINEM Link (beide verlinkt auf den Kanal aus den Einstellungen)
+        var badge = el('span', 'smf-badge', NET_LABEL[it.network] || it.network);
+        var soc = SOC[it.network];
         if (soc && soc.url) {
-            var sa = link(soc.url, 'smf-soc');
-            sa.title = soc.label || NET_LABEL[it.network] || it.network;
-            sa.setAttribute('aria-label', sa.title);
-            sa.innerHTML = iconSvg(it.network);
-            meta.appendChild(sa);
+            var ba = link(soc.url, 'smf-badge-link');
+            ba.title = soc.label || NET_LABEL[it.network] || it.network;
+            ba.setAttribute('aria-label', ba.title);
+            ba.appendChild(badge);
+            var ic = el('span', 'smf-soc');
+            ic.innerHTML = iconSvg(it.network);
+            ba.appendChild(ic);
+            meta.appendChild(ba);
+        } else {
+            meta.appendChild(badge);
         }
         meta.appendChild(el('time', 'smf-time', it.time_ago || ''));
         head.appendChild(meta);
@@ -166,6 +172,7 @@
         btn.dataset.text = it.content || '';
         btn.dataset.likes = String(it.likes || 0);
         btn.dataset.net = it.network || '';
+        btn.dataset.soc = (SOC[it.network] && SOC[it.network].url) || ''; // Kanal-Link fürs Lightbox (Badge+Icon)
         btn.dataset.time = it.time_ago || '';
         btn.dataset.author = it.author_name || '';
         btn.dataset.video = videoEmbed(it);

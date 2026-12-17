@@ -7,6 +7,25 @@ window.SMF = window.SMF || {};
 (function () {
     'use strict';
     var NET_LABEL = { youtube: 'YouTube', vimeo: 'Vimeo', twitter: 'X/Twitter', facebook: 'Facebook', instagram: 'Instagram', linkedin: 'LinkedIn' };
+    var NET_BRAND = { youtube: '#FF0000', vimeo: '#1AB7EA', twitter: '#000000', facebook: '#1877F2', instagram: '#E1306C', linkedin: '#0A66C2' };
+    var NET_GLYPH = { vimeo: 'V', twitter: 'X', facebook: 'F', linkedin: 'in' };
+
+    // Inline-SVG-Icon pro Kanal (whitelisted Keys, statisch)
+    function iconSvg(network) {
+        var brand = NET_BRAND[network] || '#666666';
+        var glyph;
+        if (network === 'youtube') {
+            glyph = '<path d="M9.5 7.2v9.6l8.4-4.8z" fill="#fff"/>';
+        } else if (network === 'instagram') {
+            glyph = '<rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="#fff" stroke-width="1.8"/>'
+                + '<circle cx="12" cy="12" r="2.7" fill="none" stroke="#fff" stroke-width="1.8"/>'
+                + '<circle cx="16.1" cy="7.9" r="1.1" fill="#fff"/>';
+        } else {
+            var t = (NET_GLYPH[network] || '?').toUpperCase();
+            glyph = '<text x="12" y="16.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff" font-family="Arial,sans-serif">' + t + '</text>';
+        }
+        return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="' + brand + '"/>' + glyph + '</svg>';
+    }
 
     // zufälliger Versatz pro Spalte/Karte: 20–80 px (bei jedem Laden neu -> nicht starr)
     function colOffset() { return 20 + Math.floor(Math.random() * 61); }
@@ -90,7 +109,22 @@ window.SMF = window.SMF || {};
         }
 
         var meta = el('div', 'smf-meta');
-        meta.appendChild(el('span', 'smf-badge', NET_LABEL[d.net] || d.net || ''));
+        // Badge + Kanal-Icon verschmolzen zu einem Link (wie in der Karte), wenn Kanal-Link konfiguriert
+        var badge = el('span', 'smf-badge', NET_LABEL[d.net] || d.net || '');
+        if (d.soc && /^https?:\/\//i.test(d.soc)) {
+            var ba = el('a', 'smf-badge-link');
+            ba.href = d.soc;
+            ba.target = '_blank';
+            ba.rel = 'noopener noreferrer';
+            ba.title = NET_LABEL[d.net] || d.net || '';
+            ba.appendChild(badge);
+            var ic = el('span', 'smf-soc');
+            ic.innerHTML = iconSvg(d.net);
+            ba.appendChild(ic);
+            meta.appendChild(ba);
+        } else {
+            meta.appendChild(badge);
+        }
         meta.appendChild(el('time', 'smf-time', d.time || ''));
         card.appendChild(meta);
 
@@ -134,6 +168,7 @@ window.SMF = window.SMF || {};
                     text: btn.getAttribute('data-text') || '',
                     likes: parseInt(btn.getAttribute('data-likes') || '0', 10),
                     net: btn.getAttribute('data-net') || '',
+                    soc: btn.getAttribute('data-soc') || '', // Kanal-Link (Badge+Icon) für die Lightbox
                     time: btn.getAttribute('data-time') || '',
                     author: btn.getAttribute('data-author') || '',
                     video: btn.getAttribute('data-video') || ''

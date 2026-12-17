@@ -212,13 +212,15 @@ final class Widget
                     . '<img src="' . Util::e($it['image_url']) . '" alt="' . Util::e($it['author_name']) . '" loading="lazy" referrerpolicy="no-referrer"></a>';
             }
             // 2) Quelle-Label (Badge) — darüber steht nichts mehr außer ggf. dem Bild
-            $card .= '<header class="smf-item-head"><div class="smf-meta">'
-                . ($showNet ? '<span class="smf-badge">' . Util::e($labels[$it['network']] ?? $it['network']) . '</span>' : '')
-                . (isset($socMap[$it['network']])
-                    ? '<a class="smf-soc" href="' . Util::e($socMap[$it['network']]['url']) . '" target="_blank" rel="noopener noreferrer"'
-                        . ' title="' . Util::e($socMap[$it['network']]['label']) . '" aria-label="' . Util::e($socMap[$it['network']]['label']) . '">'
-                        . self::socialIcon((string)$it['network']) . '</a>'
-                    : '')
+            // Badge + Kanal-Icon verschmolzen zu EINEM Link (beides verlinkt auf den Kanal aus den Einstellungen)
+            $badgeHtml = $showNet ? '<span class="smf-badge">' . Util::e($labels[$it['network']] ?? $it['network']) . '</span>' : '';
+            if (isset($socMap[$it['network']])) {
+                $s = $socMap[$it['network']];
+                $badgeHtml = '<a class="smf-badge-link" href="' . Util::e($s['url']) . '" target="_blank" rel="noopener noreferrer"'
+                    . ' title="' . Util::e($s['label']) . '" aria-label="' . Util::e($s['label']) . '">'
+                    . $badgeHtml . '<span class="smf-soc">' . self::socialIcon((string)$it['network']) . '</span></a>';
+            }
+            $card .= '<header class="smf-item-head"><div class="smf-meta">' . $badgeHtml;
                 . '<time class="smf-time" datetime="' . Util::e($it['published_at']) . '">' . Util::e($it['time_ago']) . '</time>'
                 . '</div></header>';
             // 3) Headline (erste Textzeile bis 120 Zeichen) fett, dann Text kompakt (~50 %); "mehr >>" inline
@@ -237,8 +239,10 @@ final class Widget
                 }
             }
             $video = self::videoEmbed((string)$it['network'], (string)$it['permalink']);
+            $socUrl = isset($socMap[$it['network']]) ? $socMap[$it['network']]['url'] : ''; // fürs Lightbox (data-soc)
             $card .= '<footer class="smf-item-foot">'
                 . '<a class="smf-btn" href="' . Util::e($link) . '" target="_blank" rel="noopener noreferrer"'
+                . ' data-soc="' . Util::e($socUrl) . '"'
                 . ' data-img="' . Util::e($it['image_url']) . '" data-text="' . Util::e($it['content']) . '"'
                 . ' data-likes="' . (int)$it['likes'] . '" data-net="' . Util::e($it['network']) . '"'
                 . ' data-time="' . Util::e($it['time_ago']) . '" data-author="' . Util::e($it['author_name']) . '"'

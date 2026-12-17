@@ -444,6 +444,19 @@ try {
     check('widget.js: Kanal-Icon in renderItem (SOC-Map + smf-soc)', str_contains($bj7, 'SOC[it.network]') && str_contains($bj7, 'smf-soc'));
     check('widget.css: .smf-soc Styles', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-soc'));
 
+    // Badge + Kanal-Icon verschmolzen zu EINEM Link (smf-badge-link) in Karte + Lightbox (data-soc)
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    check('embed.php: Badge+Icon als ein Link (smf-badge-link) + data-soc am Button', str_contains($b, 'smf-badge-link') && str_contains($b, 'data-soc="https://youtube.com/@smoke"'));
+    [$s, $b] = http('GET', "$app/feed.php?token=$token&start=4&limit=2");
+    $d15 = json_decode($b, true);
+    check('feed.php: items_html mit smf-badge-link + data-soc', str_contains((string)$d15['items_html'], 'smf-badge-link') && str_contains((string)$d15['items_html'], 'data-soc'));
+    [$s, $bj8] = http('GET', "$app/widget.js");
+    check('widget.js: Badge+Icon als ein Link (smf-badge-link) + dataset.soc fürs Lightbox', str_contains($bj8, 'smf-badge-link') && str_contains($bj8, 'dataset.soc'));
+    $extraX = (string)@file_get_contents("$root/public/assets/widget-extra.js");
+    check('widget-extra.js: Lightbox mit verlinktem Badge+Icon (smf-badge-link + iconSvg + data-soc)', str_contains($extraX, 'smf-badge-link') && str_contains($extraX, 'iconSvg') && str_contains($extraX, 'data-soc'));
+    $cssX = (string)@file_get_contents("$root/public/assets/widget.css");
+    check('widget.css: Lightbox-Datum vor Close-Button (padding-right:2.4rem) + .smf-badge-link', str_contains($cssX, 'padding-right:2.4rem') && str_contains($cssX, '.smf-badge-link'));
+
     // Load-more: pro Klick abwechselnd Social-Karte (ungerader Batch) / Newsletter-Karte (gerader Batch)
     SMF\Settings::set('newsletter_enabled', true);
     SMF\Settings::set('newsletter_action', 'https://example.com/newsletter');
