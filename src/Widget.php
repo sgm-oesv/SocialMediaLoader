@@ -212,13 +212,14 @@ final class Widget
                     . '<img src="' . Util::e($it['image_url']) . '" alt="' . Util::e($it['author_name']) . '" loading="lazy" referrerpolicy="no-referrer"></a>';
             }
             // 2) Quelle-Label (Badge) — darüber steht nichts mehr außer ggf. dem Bild
-            // Badge + Kanal-Icon verschmolzen zu EINEM Link (beides verlinkt auf den Kanal aus den Einstellungen)
-            $badgeHtml = $showNet ? '<span class="smf-badge">' . Util::e($labels[$it['network']] ?? $it['network']) . '</span>' : '';
-            if (isset($socMap[$it['network']])) {
-                $s = $socMap[$it['network']];
-                $badgeHtml = '<a class="smf-badge-link" href="' . Util::e($s['url']) . '" target="_blank" rel="noopener noreferrer"'
-                    . ' title="' . Util::e($s['label']) . '" aria-label="' . Util::e($s['label']) . '">'
-                    . $badgeHtml . '<span class="smf-soc">' . self::socialIcon((string)$it['network']) . '</span></a>';
+            // Badge + Kanal-Icon verschmolzen zu EINEM Link; Icon sitzt IN der farbigen Badge-Fläche vor dem Text
+            $soc = $socMap[$it['network']] ?? null;
+            $badgeInner = ($showNet && $soc ? '<span class="smf-soc">' . self::socialIcon((string)$it['network']) . '</span>' : '')
+                . ($showNet ? Util::e($labels[$it['network']] ?? $it['network']) : '');
+            $badgeHtml = $showNet ? '<span class="smf-badge">' . $badgeInner . '</span>' : '';
+            if ($soc) {
+                $badgeHtml = '<a class="smf-badge-link" href="' . Util::e($soc['url']) . '" target="_blank" rel="noopener noreferrer"'
+                    . ' title="' . Util::e($soc['label']) . '" aria-label="' . Util::e($soc['label']) . '">' . $badgeHtml . '</a>';
             }
             $card .= '<header class="smf-item-head"><div class="smf-meta">' . $badgeHtml
                 . '<time class="smf-time" datetime="' . Util::e($it['published_at']) . '">' . Util::e($it['time_ago']) . '</time>'

@@ -109,20 +109,22 @@ window.SMF = window.SMF || {};
         }
 
         var meta = el('div', 'smf-meta');
-        // Badge + Kanal-Icon verschmolzen zu einem Link (wie in der Karte), wenn Kanal-Link konfiguriert
-        var badge = el('span', 'smf-badge', NET_LABEL[d.net] || d.net || '');
+        // Badge + Kanal-Icon verschmolzen zu einem Link (wie in der Karte); Icon IN der Badge-Fläche vor dem Text
+        var badge = el('span', 'smf-badge');
         if (d.soc && /^https?:\/\//i.test(d.soc)) {
+            var ic = el('span', 'smf-soc');
+            ic.innerHTML = iconSvg(d.net);
+            badge.appendChild(ic); // Icon vor den Text, innerhalb des Badges
+            badge.appendChild(document.createTextNode(NET_LABEL[d.net] || d.net || ''));
             var ba = el('a', 'smf-badge-link');
             ba.href = d.soc;
             ba.target = '_blank';
             ba.rel = 'noopener noreferrer';
             ba.title = NET_LABEL[d.net] || d.net || '';
             ba.appendChild(badge);
-            var ic = el('span', 'smf-soc');
-            ic.innerHTML = iconSvg(d.net);
-            ba.appendChild(ic);
             meta.appendChild(ba);
         } else {
+            badge.textContent = NET_LABEL[d.net] || d.net || '';
             meta.appendChild(badge);
         }
         meta.appendChild(el('time', 'smf-time', d.time || ''));

@@ -18,7 +18,7 @@
 .smf-author{font-weight:650;color:var(--fg);text-decoration:none}
 .smf-author:hover{color:var(--accent)}
 .smf-handle{color:var(--muted);font-size:.85rem}
-.smf-badge{font-size:.68rem;font-weight:700;letter-spacing:.02em;padding:.12rem .45rem;border-radius:999px;background:var(--line);color:var(--muted)}
+.smf-badge{display:inline-flex;align-items:center;gap:.3rem;font-size:.68rem;font-weight:700;letter-spacing:.02em;padding:.12rem .45rem;border-radius:999px;background:var(--line);color:var(--muted)}
 .smf-net-youtube .smf-badge{background:#fde3e3;color:#b02020}
 .smf-net-vimeo .smf-badge{background:#dff3fb;color:#0b6d92}
 .smf-net-twitter .smf-badge{background:#e2e8f0;color:#111827}
@@ -110,4 +110,5 @@
 /* Badge + Kanal-Icon verschmolzen zu einem Link (Karte + Lightbox) */
 .smf-badge-link{display:inline-flex;align-items:center;gap:.35rem;text-decoration:none;color:inherit}
 .smf-badge-link .smf-soc{margin-left:0;display:inline-flex;line-height:0}
-.smf-badge-link:hover .smf-badge{filter:brightness(1.08)}
+.smf-badge-link:hover .smf-badge{filter:brightness(.85)} /* Hover: dunkler, nicht heller */
+.smf-badge .smf-soc svg{width:13px;height:13px}

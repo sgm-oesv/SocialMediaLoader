@@ -456,6 +456,10 @@ try {
     check('widget-extra.js: Lightbox mit verlinktem Badge+Icon (smf-badge-link + iconSvg + data-soc)', str_contains($extraX, 'smf-badge-link') && str_contains($extraX, 'iconSvg') && str_contains($extraX, 'data-soc'));
     $cssX = (string)@file_get_contents("$root/public/assets/widget.css");
     check('widget.css: Lightbox-Datum vor Close-Button (padding-right:2.4rem) + .smf-badge-link', str_contains($cssX, 'padding-right:2.4rem') && str_contains($cssX, '.smf-badge-link'));
+    // Icon innerhalb der Badge-Fläche vor dem Text + Hover dunkler
+    check('embed.php: Icon sitzt im Badge vor dem Text', (bool)preg_match('/<span class="smf-badge"><span class="smf-soc"><svg/', $b));
+    check('widget.css: Badge inline-flex + Icon-Größe + Hover dunkler (brightness(.85), nicht heller)', str_contains($cssX, '.smf-badge{display:inline-flex') && str_contains($cssX, '.smf-badge .smf-soc svg{width:13px') && str_contains($cssX, 'brightness(.85)') && !str_contains($cssX, 'brightness(1.08)'));
+    check('widget.js: Icon vor Badge-Text (appendChild(ic) vor TextNode)', str_contains($bj8, 'badge.appendChild(ic)'));
 
     // Load-more: pro Klick abwechselnd Social-Karte (ungerader Batch) / Newsletter-Karte (gerader Batch)
     SMF\Settings::set('newsletter_enabled', true);

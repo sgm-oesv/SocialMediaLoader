@@ -123,19 +123,21 @@
         // 2) Quelle-Label (Badge) + Datum — darüber steht nichts mehr außer ggf. dem Bild
         var head = el('header', 'smf-item-head');
         var meta = el('div', 'smf-meta');
-        // Badge + Kanal-Icon verschmolzen zu EINEM Link (beide verlinkt auf den Kanal aus den Einstellungen)
-        var badge = el('span', 'smf-badge', NET_LABEL[it.network] || it.network);
+        // Badge + Kanal-Icon verschmolzen zu EINEM Link; Icon sitzt IN der Badge-Fläche vor dem Text
+        var badge = el('span', 'smf-badge');
         var soc = SOC[it.network];
         if (soc && soc.url) {
+            var ic = el('span', 'smf-soc');
+            ic.innerHTML = iconSvg(it.network);
+            badge.appendChild(ic); // Icon vor den Text, innerhalb des Badges
+            badge.appendChild(document.createTextNode(NET_LABEL[it.network] || it.network));
             var ba = link(soc.url, 'smf-badge-link');
             ba.title = soc.label || NET_LABEL[it.network] || it.network;
             ba.setAttribute('aria-label', ba.title);
             ba.appendChild(badge);
-            var ic = el('span', 'smf-soc');
-            ic.innerHTML = iconSvg(it.network);
-            ba.appendChild(ic);
             meta.appendChild(ba);
         } else {
+            badge.textContent = NET_LABEL[it.network] || it.network;
             meta.appendChild(badge);
         }
         meta.appendChild(el('time', 'smf-time', it.time_ago || ''));
