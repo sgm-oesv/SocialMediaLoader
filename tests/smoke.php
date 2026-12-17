@@ -90,6 +90,23 @@ function csrfFrom(string $html): string
     return $m[1];
 }
 
+// Widget-Optionen (widget_opts JSON) patchen; 'newsletter' wird flach gemergt.
+function wpatch(int $wid, array $patch): void
+{
+    $all = SMF\Settings::get('widget_opts', []);
+    if (!is_array($all)) { $all = []; }
+    $cur = (isset($all[$wid]) && is_array($all[$wid])) ? $all[$wid] : [];
+    foreach ($patch as $k => $v) {
+        if ($k === 'newsletter' && is_array($v) && isset($cur['newsletter']) && is_array($cur['newsletter'])) {
+            $cur['newsletter'] = array_merge($cur['newsletter'], $v);
+        } else {
+            $cur[$k] = $v;
+        }
+    }
+    $all[$wid] = $cur;
+    SMF\Settings::set('widget_opts', $all);
+}
+
 try {
     check('Fixture-Server läuft', waitPort($fixturePort));
     check('App-Server läuft', waitPort($appPort));
@@ -195,6 +212,7 @@ try {
     ], $jar);
     check('Widget anlegen -> 302', $s === 302);
     $token = (string)SMF\Db::pdo()->query('SELECT token FROM widgets')->fetchColumn();
+    $wid = (int)SMF\Db::pdo()->query('SELECT id FROM widgets LIMIT 1')->fetchColumn();
     check('Widget-Token ist 64-hex', (bool)preg_match('/^[a-f0-9]{64}$/', $token));
 
     [$s, $b] = http('GET', "$app/feed.php?token=$token");
@@ -205,17 +223,16 @@ try {
     check('JSON enthält Likes (FB 42)', str_contains($all, '"likes":42'));
     check('feed.php: button_color Default #00aada', ($data['widget']['button_color'] ?? '') === '#00aada');
 
-    // Button-Farbe über Settings ändern + invalid verwerfen
-    [$s, $b] = http('GET', "$app/admin/settings.php", null, $jar);
-    $csrf2 = csrfFrom($b);
-    http('POST', "$app/admin/settings.php", ['csrf' => $csrf2, 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => '', 'button_color' => '#ff0000'], $jar);
+    // Button-Farbe pro Widget ändern (widget_opts) + invalid verwerfen
+    wpatch($wid, ['button_color' => '#ff0000']);
     [$s, $b] = http('GET', "$app/feed.php?token=$token");
     $d2 = json_decode($b, true);
     check('settings: #ff0000 gespeichert und im feed.php-Payload', ($d2['widget']['button_color'] ?? '') === '#ff0000');
-    http('POST', "$app/admin/settings.php", ['csrf' => $csrf2, 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => '', 'button_color' => 'evil<script>'], $jar);
+    wpatch($wid, ['button_color' => 'evil<script>']);
     [$s, $b] = http('GET', "$app/feed.php?token=$token");
     $d3 = json_decode($b, true);
-    check('settings: ungültige Farbe wird verworfen', ($d3['widget']['button_color'] ?? '') === '#ff0000');
+    check('Widget-Opts: ungültige Farbe wird verworfen (Default #00aada)', ($d3['widget']['button_color'] ?? '') === '#00aada');
+    wpatch($wid, ['button_color' => '#ff0000']);
 
     [$s, $b] = http('GET', "$app/feed.php?token=$token&callback=smfCb");
     check('feed.php JSONP', $s === 200 && str_starts_with($b, 'smfCb('));
@@ -268,14 +285,14 @@ try {
     check('YouTube-Item hat Permalink', $ytItem && str_contains($ytItem['permalink'], 'youtube.com/watch'));
 
     // Kanal-Gewichtung: Mindestrepräsentanz — trotz 100% LinkedIn taucht jeder Kanal auf
-    SMF\Settings::set('network_weights', ['linkedin' => 100]);
+    wpatch($wid, ['weights' => ['linkedin' => 100]]); // Kanal-Gewichtung pro Widget
     $wRow = SMF\Db::pdo()->query('SELECT * FROM widgets')->fetch();
     $wItems = SMF\FeedService::widgetItems($wRow);
     $nets = array_unique(array_column($wItems, 'network'));
     check('Gewichtung: 100% LinkedIn -> alle 6 Kanäle vertreten (mind. 1 Item)', count($wItems) === 6 && count($nets) === 6 && in_array('linkedin', $nets, true));
     $wItemsL2 = SMF\FeedService::widgetItems($wRow, 2);
     check('Gewichtung: limit 2 < Kanalanzahl -> global Neuestes (2 Items)', count($wItemsL2) === 2);
-    SMF\Settings::set('network_weights', []);
+    wpatch($wid, ['weights' => []]);
     $wItems2 = SMF\FeedService::widgetItems($wRow);
     check('Gewichtung: leer -> gleichmäßig, alle 6 Items', count($wItems2) === 6);
 
@@ -299,10 +316,7 @@ try {
     check('widget.css: Social-Karten-Styles', str_contains($bCss2, '.smf-social-card') && str_contains($bCss2, '.smf-social-icons'));
 
     // Newsletter: aktivieren -> Payload, iframe-Formular (Action + E-Mail-Feldname), JS-Render, CSS
-    SMF\Settings::set('newsletter_enabled', true);
-    SMF\Settings::set('newsletter_action', 'https://example.com/newsletter');
-    SMF\Settings::set('newsletter_title', 'Newsletteranmeldung');
-    SMF\Settings::set('newsletter_email_name', 'tx_oesvwebbase_mailchimp[email]');
+    wpatch($wid, ['newsletter' => ['enabled' => true, 'action' => 'https://example.com/newsletter', 'title' => 'Newsletteranmeldung', 'email_name' => 'tx_oesvwebbase_mailchimp[email]']]);
     [$s, $b] = http('GET', "$app/feed.php?token=$token");
     $d5 = json_decode($b, true);
     check('feed.php: newsletter im Payload (enabled + action)', ($d5['widget']['newsletter']['enabled'] ?? false) === true
@@ -318,15 +332,15 @@ try {
     check('widget.css: Mobil-Media-Query mit mehr Randabstand', str_contains($bCss4, '@media (max-width:640px)') && str_contains($bCss4, 'padding:0 .9rem'));
     check('widget.css: Newsletter Input+Button gleich hoch (2.5rem, stretch)', str_contains($bCss4, 'align-items:stretch') && str_contains($bCss4, '.smf-newsletter-form .smf-btn{height:2.5rem') && str_contains($bCss4, 'min-width:0;flex:1 1 9rem'));
     // Newsletter-Positionen komma-separiert: "1" = erste Karte, "0" = letzte, "1,3" = zwei Karten an Pos 1 und 3
-    SMF\Settings::set('newsletter_positions', '1');
+    wpatch($wid, ['newsletter' => ['positions' => '1']]);
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
     $firstArt = strpos($b, '<article');
     check('embed.php: Newsletter an Position 1 = erste Karte', $firstArt !== false && str_contains(substr($b, $firstArt, 60), 'smf-newsletter'));
-    SMF\Settings::set('newsletter_positions', '0');
+    wpatch($wid, ['newsletter' => ['positions' => '0']]);
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
     $lastArt = strrpos($b, '<article');
     check('embed.php: Newsletter Position 0 = letzte Karte', $lastArt !== false && str_contains(substr($b, $lastArt, 60), 'smf-newsletter'));
-    SMF\Settings::set('newsletter_positions', '1,3');
+    wpatch($wid, ['newsletter' => ['positions' => '1,3']]);
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
     preg_match_all('/<article/', $b, $mm, PREG_OFFSET_CAPTURE);
     $arts = array_column($mm[0], 1);
@@ -340,8 +354,7 @@ try {
     [$s, $bj3] = http('GET', "$app/widget.js");
     check('widget.js: mehrere Positionen (insertBefore + nl.positions)', str_contains($bj3, 'insertBefore') && str_contains($bj3, 'nl.positions'));
     // Newsletter-Erfolgsseite: Referer mit registerForNewsletter -> Erfolgstext statt Formular (iframe/serverseitig)
-    SMF\Settings::set('newsletter_enabled', true);
-    SMF\Settings::set('newsletter_action', 'https://example.com/newsletter');
+    wpatch($wid, ['newsletter' => ['enabled' => true, 'action' => 'https://example.com/newsletter']]);
     $_SERVER['HTTP_REFERER'] = 'https://www.alleswind.at/alleswind/?tx_oesvwebbase_mailchimp%5Baction%5D=registerForNewsletter&cHash=abc#newsletterRegistration';
     $docOk = SMF\Widget::renderDoc($wRow, 'grid', 'light');
     check('Newsletter: Erfolgs-URL (Referer) -> Erfolgstext statt Formular, Karte grün (smf-newsletter-ok)', str_contains($docOk, 'Anmeldung erfolgreich') && !str_contains($docOk, 'smf-newsletter-form') && str_contains($docOk, 'smf-newsletter-ok'));
@@ -350,13 +363,13 @@ try {
     check('Newsletter: normale Seite -> Formular, kein Erfolgstext', str_contains($docNo, 'smf-newsletter-form') && !str_contains($docNo, 'Anmeldung erfolgreich'));
     [$s, $bj4] = http('GET', "$app/widget.js");
     check('widget.js: Erfolgsseiten-Erkennung (registerfornewsletter + #newsletterregistration)', str_contains($bj4, 'registerfornewsletter') && str_contains($bj4, '#newsletterregistration'));
-    SMF\Settings::set('newsletter_enabled', false);
-    SMF\Settings::set('newsletter_positions', '');
+    wpatch($wid, ['newsletter' => ['enabled' => false, 'positions' => '']]);
 
     // --- Anzeige-Settings, Load-more, Passwort-Wechsel, iframe-Ausbau ---
     [$s, $b] = http('GET', "$app/admin/settings.php", null, $jar);
     $csrf3 = csrfFrom($b);
-    http('POST', "$app/admin/settings.php", ['csrf' => $csrf3, 'smf_form' => 'general', 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => '', 'max_columns' => '3', 'initial_items' => '0', 'load_more_batch' => '2'], $jar);
+    http('POST', "$app/admin/settings.php", ['csrf' => $csrf3, 'smf_form' => 'general', 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => ''], $jar);
+    wpatch($wid, ['max_columns' => 3, 'stagger' => false, 'load_more_batch' => 2]); // Anzeige-Settings pro Widget
     [$s, $b] = http('GET', "$app/feed.php?token=$token");
     $d7 = json_decode($b, true);
     check('Payload: max_columns=3, stagger=false (nicht gesetzt), load_more_batch=2',
@@ -375,15 +388,15 @@ try {
         str_contains($b, 'smf-more-btn') && str_contains($b, 'data-start="3"') && str_contains($b, '>2 weitere laden</button>') && str_contains($b, 'column-count:3'));
     check('embed.php: stagger=false -> Stagger im Inline-Script deaktiviert', str_contains($b, 'if(false && document.querySelector(".smf-layout-grid"))'));
     SMF\Db::pdo()->exec('UPDATE widgets SET items_per_page = 10');
-    // globaler Override: initial_items=2 gewinnt über items_per_page=10 -> 2 Items, total/has_more im Payload
-    SMF\Settings::set('initial_items', 2);
+    // initial: items_per_page=2 -> 2 Items, total=6, has_more=true im Payload
+    SMF\Db::pdo()->exec('UPDATE widgets SET items_per_page = 2');
     [$s, $b] = http('GET', "$app/feed.php?token=$token");
     $d10 = json_decode($b, true);
-    check('initial_items=2 überschreibt Widget-ipp=10: 2 Items, total=6, has_more=true',
+    check('items_per_page=2: 2 Items, total=6, has_more=true',
         count($d10['items']) === 2 && ($d10['widget']['total'] ?? -1) === 6 && ($d10['widget']['has_more'] ?? false) === true);
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
     check('embed.php: bei has_more -> „Weitere laden …“-Button sichtbar', str_contains($b, 'smf-more-btn'));
-    SMF\Settings::set('initial_items', 0);
+    SMF\Db::pdo()->exec('UPDATE widgets SET items_per_page = 10');
     [$s, $bj5] = http('GET', "$app/widget.js");
     check('widget.js: smf-more-btn + max_columns + stagger aus Payload', str_contains($bj5, 'smf-more-btn') && str_contains($bj5, 'max_columns') && str_contains($bj5, 'stagger'));
     check('widget-extra.js: bindLoadMore vorhanden', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'bindLoadMore'));
@@ -465,15 +478,14 @@ try {
     check('widget.js: Icon vor Badge-Text (appendChild(ic) vor TextNode)', str_contains($bj8, 'badge.appendChild(ic)'));
 
     // Load-more: pro Klick abwechselnd Social-Karte (ungerader Batch) / Newsletter-Karte (gerader Batch)
-    SMF\Settings::set('newsletter_enabled', true);
-    SMF\Settings::set('newsletter_action', 'https://example.com/newsletter');
+    wpatch($wid, ['newsletter' => ['enabled' => true, 'action' => 'https://example.com/newsletter']]);
     [$s, $b] = http('GET', "$app/feed.php?token=$token&start=4&limit=2&batch=1");
     $d13 = json_decode($b, true);
     check('Batch 1 (ungerade): items_html mit Social-Karte, ohne Newsletter', str_contains((string)$d13['items_html'], 'smf-social-card') && !str_contains((string)$d13['items_html'], 'smf-newsletter'));
     [$s, $b] = http('GET', "$app/feed.php?token=$token&start=4&limit=2&batch=2");
     $d14 = json_decode($b, true);
     check('Batch 2 (gerade): items_html mit Newsletter-Karte, ohne Social-Karte', str_contains((string)$d14['items_html'], 'smf-newsletter') && !str_contains((string)$d14['items_html'], 'smf-social-card'));
-    SMF\Settings::set('newsletter_enabled', false);
+    wpatch($wid, ['newsletter' => ['enabled' => false]]);
     check('widget-extra.js: batch wird pro Klick erhöht (data-batch)', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'data-batch'));
     check('widget.js: Button startet mit data-batch=1', str_contains((string)@file_get_contents("$root/public/widget.js"), "data-batch', '1'"));
 

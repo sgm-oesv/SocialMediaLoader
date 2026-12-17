@@ -17,27 +17,26 @@ final class Widget
     /** @return array{widget:array<string,mixed>,items:list<array<string,mixed>>,items_html:string} */
     public static function payload(array $widget, ?int $limit = null, int $start = 0, int $batch = 0): array
     {
-        $disp = Settings::display();
-        $opts = Settings::widgetOpts((int)$widget['id']);
-        // globaler Override: initial_items > 0 gewinnt, sonst items_per_page des Widgets
-        $limit = $limit ?? ($disp['initial_items'] > 0 ? $disp['initial_items'] : (int)$widget['items_per_page']);
+        $wid = (int)$widget['id'];
+        $o = Settings::widgetOpts($wid); // alle Widget-Einstellungen (Gestaltung/Gewichtung/Newsletter/Social)
+        $limit = $limit ?? (int)$widget['items_per_page'];
         $items = FeedService::widgetItems($widget, $limit, $start);
         // pro Load-more-Klick abwechselnd Social-Karte (ungerader Batch) / Newsletter-Karte (gerader Batch)
-        $altCard = ($batch % 2 === 1) ? self::socialCardHtml() : self::newsletterCardHtml();
+        $altCard = ($batch % 2 === 1) ? self::socialCardHtml($wid) : self::newsletterCardHtml($wid);
         if ($altCard === '') {
-            $altCard = ($batch % 2 === 1) ? self::newsletterCardHtml() : self::socialCardHtml();
+            $altCard = ($batch % 2 === 1) ? self::newsletterCardHtml($wid) : self::socialCardHtml($wid);
         }
         return [
             'widget' => [
                 'name'         => (string)$widget['name'],
                 'layout'       => (string)$widget['layout'],
                 'theme'        => (string)$widget['theme'],
-                'button_color' => Settings::buttonColor(),
-                'socials'      => Settings::socials(),
-                'newsletter'   => Settings::newsletter(),
-                'max_columns'  => $disp['max_columns'],   // 0 = automatisch
-                'stagger'      => $disp['stagger'],       // zufällige Sprünge an/aus
-                'load_more_batch' => $disp['load_more'],
+                'button_color' => $o['button_color'],
+                'socials'      => $o['socials'],
+                'newsletter'   => $o['newsletter'],
+                'max_columns'  => $o['max_columns'],   // 0 = automatisch
+                'stagger'      => $o['stagger'],       // zufällige Sprünge an/aus
+                'load_more_batch' => $o['load_more'],
                 'start'        => $start,
                 'batch'        => $batch,
                 'total'        => FeedService::widgetItemCount($widget),
@@ -78,9 +77,9 @@ final class Widget
      *  Auf der Ergebnisseite (Referer enthält registerForNewsletter / #newsletterRegistration) wird
      *  stattdessen der Erfolgstext ausgegeben. Hinweis: Der URL-Hash (#…) ist im Referer nie enthalten —
      *  serverseitig greift daher nur der Query-Parameter; im JS-Widget zählt beides (location.href). */
-    private static function newsletterCardHtml(): string
+    private static function newsletterCardHtml(?int $widgetId = null): string
     {
-        $nl = Settings::newsletter();
+        $nl = Settings::newsletter($widgetId);
         if (!$nl['enabled'] || !preg_match('#^https?://#i', $nl['action'])) {
             return '';
         }
@@ -100,9 +99,9 @@ final class Widget
     }
 
     /** „Folge uns …“-Karte mit Icons der Kanäle, für die ein Social-Media-Link hinterlegt ist. */
-    private static function socialCardHtml(): string
+    private static function socialCardHtml(?int $widgetId = null): string
     {
-        $socials = Settings::socials();
+        $socials = Settings::socials($widgetId);
         if (!$socials) {
             return '';
         }
@@ -118,12 +117,13 @@ final class Widget
     /** Komplettes HTML-Dokument fürs iframe (embed.php). Alle Feed-Daten escaped. */
     public static function renderDoc(array $widget, string $layout, string $theme): string
     {
-        $disp = Settings::display();
-        // globaler Override: initial_items > 0 gewinnt, sonst items_per_page des Widgets
-        $limit = max(1, min(50, $disp['initial_items'] > 0 ? $disp['initial_items'] : (int)$widget['items_per_page']));
+        $wid = (int)$widget['id'];
+        $o = Settings::widgetOpts($wid);
+        $disp = ['max_columns' => $o['max_columns'], 'stagger' => $o['stagger'], 'load_more' => $o['load_more']];
+        $limit = max(1, min(50, (int)$widget['items_per_page']));
         $items = FeedService::widgetItems($widget, $limit);
         $css = (string)file_get_contents(__DIR__ . '/../public/assets/widget.css');
-        $accent = Settings::buttonColor(); // validiertes Hex — überschreibt --accent
+        $accent = $o['button_color']; // validiertes Hex — überschreibt --accent
         $name = Util::e($widget['name']);
         $layout = in_array($layout, ['list', 'grid', 'carousel'], true) ? $layout : (string)$widget['layout'];
         $theme = in_array($theme, ['light', 'dark'], true) ? $theme : (string)$widget['theme'];
@@ -138,7 +138,7 @@ final class Widget
         $itemsStyle = ($disp['max_columns'] > 0 && $layout === 'grid') ? ' style="column-count:' . $disp['max_columns'] . '"' : '';
         $staggerJs = $disp['stagger'] ? 'true' : 'false';
         // Breite/Ausrichtung pro Widget (max_width 0 = unbegrenzt)
-        $wOpts = Settings::widgetOpts((int)$widget['id']);
+        $wOpts = $o;
         $wStyle = '';
         if ($wOpts['max_width'] > 0) {
             $wStyle .= 'max-width:' . $wOpts['max_width'] . 'px;';
@@ -197,7 +197,7 @@ final class Widget
         $labels = FeedService::networkLabels();
         // Social-Link des jeweiligen Kanals aus den Einstellungen (z. B. YouTube, LinkedIn) für die Karte
         $socMap = [];
-        foreach (Settings::socials() as $s) {
+        foreach (Settings::socials((int)$widget['id']) as $s) {
             $socMap[$s['network']] = $s;
         }
         $cards = [];
@@ -258,21 +258,22 @@ final class Widget
     /** @param list<array<string,mixed>> $items @param array<string,mixed> $widget */
     public static function itemsHtml(array $items, array $widget, string $layout = 'list'): string
     {
+        $wid = (int)$widget['id'];
         if (!$items) {
             $empty = '<p class="smf-empty">Zurzeit keine Beiträge.</p>';
-            $nl = self::newsletterCardHtml();
+            $nl = self::newsletterCardHtml($wid);
             return $nl !== '' ? $empty . $nl : $empty;
         }
         $cards = self::itemCards($items, $widget);
         $n = count($cards);
         // „Folge uns …“-Karte an 2. Stelle und als vor-vorletztes Element
-        if ($n >= 2) { array_splice($cards, 1, 0, [self::socialCardHtml()]); }
-        if ($n >= 4) { array_splice($cards, $n - 1, 0, [self::socialCardHtml()]); }
-        if ($n === 1) { $cards[] = self::socialCardHtml(); }
+        if ($n >= 2) { array_splice($cards, 1, 0, [self::socialCardHtml($wid)]); }
+        if ($n >= 4) { array_splice($cards, $n - 1, 0, [self::socialCardHtml($wid)]); }
+        if ($n === 1) { $cards[] = self::socialCardHtml($wid); }
         // Newsletter-Karte an den konfigurierten Positionen (1-basiert, komma-separiert; 0/leer = letztes Element)
-        $nlHtml = self::newsletterCardHtml();
+        $nlHtml = self::newsletterCardHtml($wid);
         if ($nlHtml !== '') {
-            $positions = Settings::newsletter()['positions'] ?? [0];
+            $positions = Settings::newsletter($wid)['positions'] ?? [0];
             $last = in_array(0, $positions, true) || $positions === [];
             $numbered = array_values(array_filter($positions, static fn($p) => $p >= 1));
             sort($numbered);

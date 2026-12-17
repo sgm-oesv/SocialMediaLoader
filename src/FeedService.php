@@ -210,7 +210,7 @@ final class FeedService
         $start = max(0, $start);
         $fetch = $limit + $start; // genug holen, dann auf [start, start+limit) slicen
         $in = rtrim(str_repeat('?,', count($feedIds)), ',');
-        $weights = Settings::weights();
+        $weights = Settings::weights((int)$widget['id']); // Kanal-Gewichtung pro Widget
         $totalW = array_sum($weights);
         if ($totalW > 0) {
             // Gewichtete Auswahl MIT Mindestrepräsentanz: jeder Kanal mit Items bekommt
