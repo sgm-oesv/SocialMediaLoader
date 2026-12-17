@@ -29,6 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $layout = in_array($_POST['layout'] ?? '', ['list', 'grid', 'carousel'], true) ? $_POST['layout'] : 'list';
         $theme = in_array($_POST['theme'] ?? '', ['light', 'dark'], true) ? $_POST['theme'] : 'light';
         $limit = max(1, min(50, (int)($_POST['items_per_page'] ?? 10)));
+        $maxW = max(0, min(2000, (int)($_POST['max_width'] ?? 1500))); // 0 = unbegrenzt
+        $align = in_array($_POST['align'] ?? 'left', ['left', 'center', 'right'], true) ? $_POST['align'] : 'left';
         $showAvatar = isset($_POST['show_avatar']) ? 1 : 0;
         $showImages = isset($_POST['show_images']) ? 1 : 0;
         $showLikes = isset($_POST['show_likes']) ? 1 : 0;
@@ -40,8 +42,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $st = $pdo->prepare('INSERT INTO widgets (name, token, feeds_json, layout, theme, items_per_page, show_avatar, show_images, show_likes, show_network, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
             $st->execute([mb_substr($name,0,128), bin2hex(random_bytes(32)), json_encode($feedsJson), $layout, $theme, $limit, $showAvatar, $showImages, $showLikes, $showNetwork, date('Y-m-d H:i:s')]);
+            $id = (int)$pdo->lastInsertId();
             AdminPage::flash('ok', 'Widget angelegt.');
         }
+        Settings::setWidgetOpts($id, $maxW, $align);
     } elseif ($action === 'regen' && $id) {
         $pdo->prepare('UPDATE widgets SET token = ? WHERE id = ?')->execute([bin2hex(random_bytes(32)), $id]);
         AdminPage::flash('ok', 'Neuer Token vergeben — alte Embeds aktualisieren!');
@@ -89,8 +93,16 @@ $editFeeds = $edit ? json_decode((string)$edit['feeds_json'], true) : ['all'];
         <option value="dark" <?= ($edit['theme'] ?? '') === 'dark' ? 'selected' : '' ?>>dunkel</option>
     </select>
     <label for="ipp">Beiträge pro Ausgabe (1–50)</label>
-    <?php $initDef = Settings::display()['initial_items']; ?>
+    <?php $initDef = Settings::display()['initial_items']; $wopts = Settings::widgetOpts($edit ? (int)$edit['id'] : 0); ?>
     <input id="ipp" type="number" name="items_per_page" min="1" max="50" value="<?= (int)($edit['items_per_page'] ?? ($initDef > 0 ? $initDef : 10)) ?>">
+    <label for="maxw">Maximale Breite (px, 0 = unbegrenzt)</label>
+    <input id="maxw" type="number" name="max_width" min="0" max="2000" value="<?= $wopts['max_width'] ?>">
+    <label for="align">Ausrichtung</label>
+    <select id="align" name="align">
+        <?php foreach (['left' => 'Links', 'center' => 'Zentriert', 'right' => 'Rechts'] as $v => $l): ?>
+        <option value="<?= $v ?>" <?= $wopts['align'] === $v ? 'selected' : '' ?>><?= $l ?></option>
+        <?php endforeach; ?>
+    </select>
     <label style="font-weight:400"><input type="checkbox" name="show_avatar" <?= ($edit['show_avatar'] ?? 1) ? 'checked' : '' ?>> Avatare anzeigen</label>
     <label style="font-weight:400"><input type="checkbox" name="show_images" <?= ($edit['show_images'] ?? 1) ? 'checked' : '' ?>> Bilder anzeigen</label>
     <label style="font-weight:400"><input type="checkbox" name="show_likes" <?= ($edit['show_likes'] ?? 1) ? 'checked' : '' ?>> Likes anzeigen</label>
@@ -103,7 +115,8 @@ $editFeeds = $edit ? json_decode((string)$edit['feeds_json'], true) : ['all'];
 <h2>Vorhandene Widgets</h2>
 <?php foreach ($widgets as $w): ?>
 <div class="card">
-    <strong><?= Util::e($w['name']) ?></strong> <span class="muted"><?= Util::e($w['layout']) ?>/<?= Util::e($w['theme']) ?> · <?= (int)$w['items_per_page'] ?> Beiträge</span>
+    <?php $wo = Settings::widgetOpts((int)$w['id']); ?>
+    <strong><?= Util::e($w['name']) ?></strong> <span class="muted"><?= Util::e($w['layout']) ?>/<?= Util::e($w['theme']) ?> · <?= (int)$w['items_per_page'] ?> Beiträge · max <?= (int)$wo['max_width'] ?> px · <?= Util::e($wo['align']) ?></span>
     <p class="muted">Token: <code><?= Util::e($w['token']) ?></code></p>
     <h2 style="margin-top:.6rem">JavaScript-Einbettung</h2>
     <pre class="snippet">&lt;div id="smf-<?= (int)$w['id'] ?>"&gt;&lt;/div&gt;

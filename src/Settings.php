@@ -70,6 +70,37 @@ final class Settings
         return $out;
     }
 
+    /** Pro-Widget Anzeige-Optionen (JSON in settings, kein Schema-Eingriff). @return array{max_width:int,align:string} */
+    public static function widgetOpts(int $widgetId): array
+    {
+        $all = self::get('widget_opts', []);
+        if (!is_array($all)) {
+            $all = [];
+        }
+        $o = $all[$widgetId] ?? [];
+        if (!is_array($o)) {
+            $o = [];
+        }
+        $align = $o['align'] ?? 'left';
+        return [
+            'max_width' => max(0, min(2000, (int)($o['max_width'] ?? 1500))), // 0 = unbegrenzt; Default 1500 px
+            'align'     => in_array($align, ['left', 'center', 'right'], true) ? $align : 'left',
+        ];
+    }
+
+    public static function setWidgetOpts(int $widgetId, int $maxWidth, string $align): void
+    {
+        $all = self::get('widget_opts', []);
+        if (!is_array($all)) {
+            $all = [];
+        }
+        $all[$widgetId] = [
+            'max_width' => max(0, min(2000, $maxWidth)),
+            'align'     => in_array($align, ['left', 'center', 'right'], true) ? $align : 'left',
+        ];
+        self::set('widget_opts', $all);
+    }
+
     /** Anzeige-Defaults fürs Widget (Admin-Einstellungen). @return array{max_columns:int,stagger:bool,initial_items:int,load_more:int} */
     public static function display(): array
     {

@@ -399,6 +399,19 @@ try {
     [$s3] = http('POST', "$app/admin/login.php", ['csrf' => csrfFrom($lb), 'username' => 'admin', 'password' => 'geheim123'], []);
     check('Passwort-Wechsel: altes Passwort abgelehnt (kein 302)', $s3 !== 302);
 
+    // Widget-Einstellungen: max_width + align pro Widget
+    $wid = (int)SMF\Db::pdo()->query('SELECT id FROM widgets LIMIT 1')->fetchColumn();
+    [$s, $b] = http('GET', "$app/admin/widgets.php?edit=$wid", null, $jar);
+    $csrfW = csrfFrom($b);
+    http('POST', "$app/admin/widgets.php", ['csrf' => $csrfW, 'action' => 'save', 'id' => $wid, 'name' => 'Smoke Widget', 'feeds' => ['all'], 'layout' => 'grid', 'theme' => 'dark', 'items_per_page' => 10, 'show_avatar' => '1', 'show_images' => '1', 'show_likes' => '1', 'show_network' => '1', 'max_width' => '1200', 'align' => 'right'], $jar);
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $d11 = json_decode($b, true);
+    check('Widget-Opts: max_width=1200 + align=right im Payload', ($d11['widget']['max_width'] ?? null) === 1200 && ($d11['widget']['align'] ?? '') === 'right');
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    check('embed.php: max-width:1200px + margin-left:auto (rechts) inline', str_contains($b, 'max-width:1200px') && str_contains($b, 'margin-left:auto'));
+    [$s, $bj6] = http('GET', "$app/widget.js");
+    check('widget.js: maxWidth + marginLeft/Right + w0.align aus Payload', str_contains($bj6, 'maxWidth') && str_contains($bj6, 'marginLeft') && str_contains($bj6, 'w0.align'));
+
     [$s] = http('GET', "$app/cron.php?key=falsch");
     check('cron mit falschem Key -> 401', $s === 401);
     [$s, $b] = http('GET', "$app/cron.php?key=testkey");

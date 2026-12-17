@@ -18,6 +18,7 @@ final class Widget
     public static function payload(array $widget, ?int $limit = null, int $start = 0): array
     {
         $disp = Settings::display();
+        $opts = Settings::widgetOpts((int)$widget['id']);
         // globaler Override: initial_items > 0 gewinnt, sonst items_per_page des Widgets
         $limit = $limit ?? ($disp['initial_items'] > 0 ? $disp['initial_items'] : (int)$widget['items_per_page']);
         $items = FeedService::widgetItems($widget, $limit, $start);
@@ -35,6 +36,8 @@ final class Widget
                 'start'        => $start,
                 'total'        => FeedService::widgetItemCount($widget),
                 'has_more'     => FeedService::widgetHasMore($widget, $start + count($items)),
+                'max_width'    => $opts['max_width'], // px, 0 = unbegrenzt
+                'align'        => $opts['align'],     // left|center|right
             ],
             'items' => $items,
             'items_html' => self::itemsOnlyHtml($items, $widget), // escaped Fragment fürs Nachladen
@@ -126,6 +129,19 @@ final class Widget
         // Spaltenanzahl auf Admin-Vorgabe begrenzen (nur Grid/Masonry)
         $itemsStyle = ($disp['max_columns'] > 0 && $layout === 'grid') ? ' style="column-count:' . $disp['max_columns'] . '"' : '';
         $staggerJs = $disp['stagger'] ? 'true' : 'false';
+        // Breite/Ausrichtung pro Widget (max_width 0 = unbegrenzt)
+        $wOpts = Settings::widgetOpts((int)$widget['id']);
+        $wStyle = '';
+        if ($wOpts['max_width'] > 0) {
+            $wStyle .= 'max-width:' . $wOpts['max_width'] . 'px;';
+        }
+        if ($wOpts['align'] === 'center') {
+            $wStyle .= 'margin-left:auto;margin-right:auto;';
+        } elseif ($wOpts['align'] === 'right') {
+            $wStyle .= 'margin-left:auto;';
+        } else {
+            $wStyle .= 'margin-right:auto;';
+        }
         // Widget-Name wird NICHT mehr oben ausgegeben (nur noch als <title> der iframe-Seite)
 
         return '<!doctype html><html lang="de"><head><meta charset="utf-8">'
@@ -134,7 +150,7 @@ final class Widget
             . '<title>' . $name . '</title>'
             . '<style>' . $css . '</style>'
             . '<style>.smf-widget{--accent:' . $accent . '}</style></head><body class="smf-body">'
-            . '<div class="smf-widget smf-layout-' . Util::e($layout) . ' smf-theme-' . Util::e($theme) . '">'
+            . '<div class="smf-widget smf-layout-' . Util::e($layout) . ' smf-theme-' . Util::e($theme) . '" style="' . $wStyle . '">'
             . '<div class="smf-items"' . $itemsStyle . '>' . $html . '</div>'
             . '<footer class="smf-foot"><a href="https://github.com/sgm-oesv/SocialMediaLoader" target="_blank" rel="noopener noreferrer">SocialMediaLoader</a></footer>'
             . '</div>'

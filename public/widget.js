@@ -213,6 +213,13 @@
         // Button-Farbe aus den Settings (validiertes Hex) als Akzent setzen
         var bc = data.widget && data.widget.button_color;
         if (bc && /^#[0-9a-fA-F]{6}$/.test(bc)) box.style.setProperty('--accent', bc);
+        // Breite + Ausrichtung pro Widget (max_width 0 = unbegrenzt)
+        var w0 = data.widget || {};
+        var mw = parseInt(w0.max_width, 10);
+        if (mw > 0) box.style.maxWidth = mw + 'px';
+        var al = w0.align || 'left';
+        box.style.marginLeft = (al === 'center' || al === 'right') ? 'auto' : '';
+        box.style.marginRight = (al === 'center' || al === 'left') ? 'auto' : '';
         var wrap = el('div', 'smf-items');
         // maximale Spaltenanzahl aus den Admin-Settings (0 = automatisch) — nur Grid/Masonry
         var maxCols = data.widget && parseInt(data.widget.max_columns, 10);
@@ -241,7 +248,6 @@
             if (hasLast || !numbered.length) wrap.appendChild(renderNewsletter(nl, nlSuccess));
         }
         // „Weitere laden …“-Button nach dem letzten Post (gleich breit wie die Karten)
-        var w0 = data.widget || {};
         var hasMore = w0.has_more || (typeof w0.total === 'number' && w0.total > items.length);
         if (hasMore) {
             var mb = el('button', 'smf-more-btn', 'Weitere laden …');
