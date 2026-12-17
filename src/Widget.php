@@ -189,6 +189,11 @@ final class Widget
         $showLikes  = (int)($widget['show_likes'] ?? 1);
         $showNet    = (int)($widget['show_network'] ?? 1);
         $labels = FeedService::networkLabels();
+        // Social-Link des jeweiligen Kanals aus den Einstellungen (z. B. YouTube, LinkedIn) für die Karte
+        $socMap = [];
+        foreach (Settings::socials() as $s) {
+            $socMap[$s['network']] = $s;
+        }
         $cards = [];
         foreach ($items as $it) {
             $card = '';
@@ -203,6 +208,11 @@ final class Widget
             // 2) Quelle-Label (Badge) — darüber steht nichts mehr außer ggf. dem Bild
             $card .= '<header class="smf-item-head"><div class="smf-meta">'
                 . ($showNet ? '<span class="smf-badge">' . Util::e($labels[$it['network']] ?? $it['network']) . '</span>' : '')
+                . (isset($socMap[$it['network']])
+                    ? '<a class="smf-soc" href="' . Util::e($socMap[$it['network']]['url']) . '" target="_blank" rel="noopener noreferrer"'
+                        . ' title="' . Util::e($socMap[$it['network']]['label']) . '" aria-label="' . Util::e($socMap[$it['network']]['label']) . '">'
+                        . self::socialIcon((string)$it['network']) . '</a>'
+                    : '')
                 . '<time class="smf-time" datetime="' . Util::e($it['published_at']) . '">' . Util::e($it['time_ago']) . '</time>'
                 . '</div></header>';
             // 3) Headline (erste Textzeile bis 120 Zeichen) fett, dann Text kompakt (~50 %); "mehr >>" inline

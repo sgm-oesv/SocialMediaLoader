@@ -101,3 +101,8 @@
 
 /* per „Weitere laden …“ nachgeladene Karten: grüner Rand (nur die jeweils neuen) */
 .smf-item.smf-new{border-color:#43a047;box-shadow:0 0 0 2px rgba(67,160,71,.35),var(--shadow);transition:border-color .3s,box-shadow .3s}
+
+/* Social-Icon des Kanals in der Post-Karte (neben dem Badge) */
+.smf-soc{display:inline-flex;line-height:0;margin-left:.4rem}
+.smf-soc svg{width:18px;height:18px;border-radius:50%}
+.smf-soc:hover svg{opacity:.85}

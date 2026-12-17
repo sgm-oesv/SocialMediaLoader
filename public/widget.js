@@ -43,6 +43,7 @@
     var NET_BRAND = { youtube: '#FF0000', vimeo: '#1AB7EA', twitter: '#000000', facebook: '#1877F2', instagram: '#E1306C', linkedin: '#0A66C2' };
     var NET_GLYPH = { vimeo: 'V', twitter: 'X', facebook: 'F', linkedin: 'in' };
     var MAX_TEXT = 140; // Text kompakt (~50 %), dann inline "mehr >>"
+    var SOC = {}; // network -> {url,label} aus den Settings (wird in render() gesetzt) — Kanal-Link in jeder Karte
 
     // Inline-SVG-Icon pro Kanal (nur whitelisted network-Keys, statisches SVG)
     function iconSvg(network) {
@@ -123,6 +124,14 @@
         var head = el('header', 'smf-item-head');
         var meta = el('div', 'smf-meta');
         meta.appendChild(el('span', 'smf-badge', NET_LABEL[it.network] || it.network));
+        var soc = SOC[it.network]; // Social-Link des Kanals aus den Einstellungen in die Karte verlinken
+        if (soc && soc.url) {
+            var sa = link(soc.url, 'smf-soc');
+            sa.title = soc.label || NET_LABEL[it.network] || it.network;
+            sa.setAttribute('aria-label', sa.title);
+            sa.innerHTML = iconSvg(it.network);
+            meta.appendChild(sa);
+        }
         meta.appendChild(el('time', 'smf-time', it.time_ago || ''));
         head.appendChild(meta);
         art.appendChild(head);
@@ -227,6 +236,8 @@
         var items = data.items || [];
         var n = items.length;
         var socials = (data.widget && data.widget.socials) || [];
+        SOC = {};
+        socials.forEach(function (s) { SOC[s.network] = s; });
         items.forEach(function (it, idx) {
             if (idx === 1 && n >= 2 && socials.length) wrap.appendChild(renderSocial(socials)); // 2. Stelle
             if (idx === n - 2 && n >= 4 && socials.length) wrap.appendChild(renderSocial(socials)); // vor-vorletzte Stelle

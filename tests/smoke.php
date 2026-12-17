@@ -434,6 +434,16 @@ try {
     [$s, $bj6] = http('GET', "$app/widget.js");
     check('widget.js: maxWidth + marginLeft/Right + w0.align aus Payload', str_contains($bj6, 'maxWidth') && str_contains($bj6, 'marginLeft') && str_contains($bj6, 'w0.align'));
 
+    // Kanal-Social-Icon in jeder Post-Karte (Links aus den Einstellungen: youtube + linkedin gesetzt)
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    check('embed.php: Post-Karten mit Kanal-Social-Icon (smf-soc + Links)', substr_count($b, 'smf-soc') >= 2 && str_contains($b, 'youtube.com/@smoke') && str_contains($b, 'linkedin.com/company/86456647'));
+    [$s, $b] = http('GET', "$app/feed.php?token=$token&start=4&limit=2");
+    $d12 = json_decode($b, true);
+    check('feed.php: items_html enthält smf-soc in den Karten', str_contains((string)($d12['items_html'] ?? ''), 'smf-soc'));
+    [$s, $bj7] = http('GET', "$app/widget.js");
+    check('widget.js: Kanal-Icon in renderItem (SOC-Map + smf-soc)', str_contains($bj7, 'SOC[it.network]') && str_contains($bj7, 'smf-soc'));
+    check('widget.css: .smf-soc Styles', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-soc'));
+
     [$s] = http('GET', "$app/cron.php?key=falsch");
     check('cron mit falschem Key -> 401', $s === 401);
     [$s, $b] = http('GET', "$app/cron.php?key=testkey");
