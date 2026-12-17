@@ -424,6 +424,10 @@ try {
     check('widget.js: smf-more-btn + max_columns + stagger aus Payload', str_contains($bj5, 'smf-more-btn') && str_contains($bj5, 'max_columns') && str_contains($bj5, 'stagger'));
     check('widget-extra.js: bindLoadMore vorhanden', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'bindLoadMore'));
     check('widget-extra.js: bindLoadMore liest has_more aus data.widget (nicht top-level)', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'w.has_more'));
+    $extraIdem = (string)@file_get_contents("$root/public/assets/widget-extra.js");
+    check('widget-extra.js: bindLightbox/bindImageLinks/bindLoadMore idempotent (dataset.smfLb/smfImg/smfMore) + openLightbox räumt alte Overlays',
+        str_contains($extraIdem, 'dataset.smfLb') && str_contains($extraIdem, 'dataset.smfImg') && str_contains($extraIdem, 'dataset.smfMore')
+        && str_contains($extraIdem, "querySelectorAll('.smf-lb')"));
     check('widget-extra.js: Button-Label „X weitere laden“ + smf-new-Markierung (ab kidsBefore-1, Off-by-one gefixt)', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), "' weitere laden'") && str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'smf-new') && str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'kidsBefore - 1'));
     check('widget.css: grüner Rand für nachgeladene Karten (.smf-new)', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-item.smf-new'));
     check('widget.css: .smf-more-btn Styles', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-more-btn'));

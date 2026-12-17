@@ -61,6 +61,8 @@ window.SMF = window.SMF || {};
     }
 
     function openLightbox(d) {
+        // Sicherheit: versehentlich mehrfach geöffnete Lightboxen entfernen (ein Overlay genügt)
+        Array.prototype.forEach.call(document.querySelectorAll('.smf-lb'), function (old) { old.remove(); });
         var ov = el('div', 'smf-lb');
         var card = el('div', 'smf-lb-card');
         // Theme-Variablen (hell/dunkel + Akzentfarbe) vom Widget übernehmen
@@ -161,6 +163,8 @@ window.SMF = window.SMF || {};
     // damit das Formular normal an seine action-URL submitten kann (kein Popup).
     function bindLightbox(root) {
         Array.prototype.forEach.call(root.querySelectorAll('a.smf-btn'), function (btn) {
+            if (btn.dataset.smfLb) return; // idempotent: pro Button nur EIN Handler (sonst stapeln sie sich bei jedem Re-Bind)
+            btn.dataset.smfLb = '1';
             btn.addEventListener('click', function (e) {
                 if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                 e.preventDefault();
@@ -183,6 +187,8 @@ window.SMF = window.SMF || {};
     // falls z. B. ein iframe-sandbox-Attribut target=_blank blockiert)
     function bindImageLinks(root) {
         Array.prototype.forEach.call(root.querySelectorAll('a.smf-img'), function (a) {
+            if (a.dataset.smfImg) return; // idempotent: pro Link nur EIN Handler
+            a.dataset.smfImg = '1';
             a.addEventListener('click', function (e) {
                 if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                 var href = a.getAttribute('href') || '';
@@ -196,6 +202,8 @@ window.SMF = window.SMF || {};
     // „Weitere laden …“-Button: lädt per fetch die nächsten Posts (JSON mit items_html) und hängt sie an
     function bindLoadMore(root) {
         Array.prototype.forEach.call(root.querySelectorAll('.smf-more-btn'), function (btn) {
+            if (btn.dataset.smfMore) return; // idempotent: pro Button nur EIN Handler
+            btn.dataset.smfMore = '1';
             btn.addEventListener('click', function () {
                 var url = btn.getAttribute('data-url') || '';
                 var start = parseInt(btn.getAttribute('data-start') || '0', 10);
