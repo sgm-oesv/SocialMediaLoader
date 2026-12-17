@@ -220,7 +220,7 @@ final class Widget
                     . ' title="' . Util::e($s['label']) . '" aria-label="' . Util::e($s['label']) . '">'
                     . $badgeHtml . '<span class="smf-soc">' . self::socialIcon((string)$it['network']) . '</span></a>';
             }
-            $card .= '<header class="smf-item-head"><div class="smf-meta">' . $badgeHtml;
+            $card .= '<header class="smf-item-head"><div class="smf-meta">' . $badgeHtml
                 . '<time class="smf-time" datetime="' . Util::e($it['published_at']) . '">' . Util::e($it['time_ago']) . '</time>'
                 . '</div></header>';
             // 3) Headline (erste Textzeile bis 120 Zeichen) fett, dann Text kompakt (~50 %); "mehr >>" inline
