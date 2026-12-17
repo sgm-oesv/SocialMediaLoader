@@ -163,10 +163,11 @@ window.SMF = window.SMF || {};
                 var url = btn.getAttribute('data-url') || '';
                 var start = parseInt(btn.getAttribute('data-start') || '0', 10);
                 var limit = parseInt(btn.getAttribute('data-limit') || '10', 10);
+                var batch = parseInt(btn.getAttribute('data-batch') || '1', 10); // Klick-Nr.: ungerade=Social, gerade=Newsletter
                 if (!url) return;
                 btn.disabled = true;
                 btn.textContent = 'Lädt …';
-                fetch(url + '&start=' + start + '&limit=' + limit, { credentials: 'omit' })
+                fetch(url + '&start=' + start + '&limit=' + limit + '&batch=' + batch, { credentials: 'omit' })
                     .then(function (r) { return r.json(); })
                     .then(function (data) {
                         // alte "neu"-Markierung entfernen — nur die frischen Karten sollen grün sein
@@ -194,6 +195,7 @@ window.SMF = window.SMF || {};
                         }
                         var got = (data && data.items) ? data.items.length : 0;
                         btn.setAttribute('data-start', String(start + got));
+                        btn.setAttribute('data-batch', String(batch + 1)); // nächster Klick -> andere Karte
                         // has_more/total liegen im Payload unter data.widget (NICHT top-level!)
                         var w = (data && data.widget) || {};
                         var more = w.has_more || (typeof w.total === 'number' && w.total > start + got);

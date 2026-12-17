@@ -29,7 +29,8 @@ FeedService::refreshStale(); // abgelaufene Feeds opportunistisch aktualisieren
 
 $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : null;
 $start = max(0, (int)($_GET['start'] ?? 0)); // Offset für „Weitere laden …“
-$payload = Widget::payload($widget, $limit, $start);
+$batch = max(0, (int)($_GET['batch'] ?? 0)); // Klick-Nummer: ungerade = Social-Karte, gerade = Newsletter-Karte
+$payload = Widget::payload($widget, $limit, $start, $batch);
 header('Cache-Control: public, max-age=60');
 
 $cb = (string)($_GET['callback'] ?? '');

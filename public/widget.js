@@ -266,6 +266,7 @@
             mb.setAttribute('data-url', base + '/feed.php?token=' + encodeURIComponent(token));
             mb.setAttribute('data-start', String((w0.start || 0) + items.length));
             mb.setAttribute('data-limit', String(w0.load_more_batch || 10));
+            mb.setAttribute('data-batch', '1'); // Klick-Zähler: ungerade = Social-Karte, gerade = Newsletter-Karte
             wrap.appendChild(mb);
         }
         box.appendChild(wrap);

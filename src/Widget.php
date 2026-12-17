@@ -15,13 +15,18 @@ final class Widget
     }
 
     /** @return array{widget:array<string,mixed>,items:list<array<string,mixed>>,items_html:string} */
-    public static function payload(array $widget, ?int $limit = null, int $start = 0): array
+    public static function payload(array $widget, ?int $limit = null, int $start = 0, int $batch = 0): array
     {
         $disp = Settings::display();
         $opts = Settings::widgetOpts((int)$widget['id']);
         // globaler Override: initial_items > 0 gewinnt, sonst items_per_page des Widgets
         $limit = $limit ?? ($disp['initial_items'] > 0 ? $disp['initial_items'] : (int)$widget['items_per_page']);
         $items = FeedService::widgetItems($widget, $limit, $start);
+        // pro Load-more-Klick abwechselnd Social-Karte (ungerader Batch) / Newsletter-Karte (gerader Batch)
+        $altCard = ($batch % 2 === 1) ? self::socialCardHtml() : self::newsletterCardHtml();
+        if ($altCard === '') {
+            $altCard = ($batch % 2 === 1) ? self::newsletterCardHtml() : self::socialCardHtml();
+        }
         return [
             'widget' => [
                 'name'         => (string)$widget['name'],
@@ -34,14 +39,15 @@ final class Widget
                 'stagger'      => $disp['stagger'],       // zufällige Sprünge an/aus
                 'load_more_batch' => $disp['load_more'],
                 'start'        => $start,
+                'batch'        => $batch,
                 'total'        => FeedService::widgetItemCount($widget),
                 'has_more'     => FeedService::widgetHasMore($widget, $start + count($items)),
                 'max_width'    => $opts['max_width'], // px, 0 = unbegrenzt
                 'align'        => $opts['align'],     // left|center|right
             ],
             'items' => $items,
-            // escaped Fragment fürs Nachladen: Posts + „Folge uns …“-Social-Karte (Kanäle aus den Einstellungen)
-            'items_html' => self::itemsOnlyHtml($items, $widget) . self::socialCardHtml(),
+            // escaped Fragment fürs Nachladen: Posts + abwechselnde Sonderkarte (Social/Newsletter)
+            'items_html' => self::itemsOnlyHtml($items, $widget) . $altCard,
         ];
     }
 
@@ -125,7 +131,7 @@ final class Widget
         // „Weitere laden …“-Button nach dem letzten Post (nur wenn es mehr gibt)
         if (FeedService::widgetHasMore($widget, count($items))) {
             $html .= '<button type="button" class="smf-more-btn" data-url="feed.php?token=' . Util::e($widget['token']) . '"'
-                . ' data-start="' . count($items) . '" data-limit="' . $disp['load_more'] . '">'
+                . ' data-start="' . count($items) . '" data-limit="' . $disp['load_more'] . '" data-batch="1">'
                 . (int)$disp['load_more'] . ' weitere laden</button>';
         }
         // Spaltenanzahl auf Admin-Vorgabe begrenzen (nur Grid/Masonry)

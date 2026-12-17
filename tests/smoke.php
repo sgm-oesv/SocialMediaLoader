@@ -444,6 +444,19 @@ try {
     check('widget.js: Kanal-Icon in renderItem (SOC-Map + smf-soc)', str_contains($bj7, 'SOC[it.network]') && str_contains($bj7, 'smf-soc'));
     check('widget.css: .smf-soc Styles', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-soc'));
 
+    // Load-more: pro Klick abwechselnd Social-Karte (ungerader Batch) / Newsletter-Karte (gerader Batch)
+    SMF\Settings::set('newsletter_enabled', true);
+    SMF\Settings::set('newsletter_action', 'https://example.com/newsletter');
+    [$s, $b] = http('GET', "$app/feed.php?token=$token&start=4&limit=2&batch=1");
+    $d13 = json_decode($b, true);
+    check('Batch 1 (ungerade): items_html mit Social-Karte, ohne Newsletter', str_contains((string)$d13['items_html'], 'smf-social-card') && !str_contains((string)$d13['items_html'], 'smf-newsletter'));
+    [$s, $b] = http('GET', "$app/feed.php?token=$token&start=4&limit=2&batch=2");
+    $d14 = json_decode($b, true);
+    check('Batch 2 (gerade): items_html mit Newsletter-Karte, ohne Social-Karte', str_contains((string)$d14['items_html'], 'smf-newsletter') && !str_contains((string)$d14['items_html'], 'smf-social-card'));
+    SMF\Settings::set('newsletter_enabled', false);
+    check('widget-extra.js: batch wird pro Klick erhöht (data-batch)', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'data-batch'));
+    check('widget.js: Button startet mit data-batch=1', str_contains((string)@file_get_contents("$root/public/widget.js"), "data-batch', '1'"));
+
     [$s] = http('GET', "$app/cron.php?key=falsch");
     check('cron mit falschem Key -> 401', $s === 401);
     [$s, $b] = http('GET', "$app/cron.php?key=testkey");
