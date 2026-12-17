@@ -169,8 +169,23 @@ window.SMF = window.SMF || {};
                 fetch(url + '&start=' + start + '&limit=' + limit, { credentials: 'omit' })
                     .then(function (r) { return r.json(); })
                     .then(function (data) {
+                        // alte "neu"-Markierung entfernen — nur die frischen Karten sollen grün sein
+                        var parent = btn.parentNode;
+                        if (parent) {
+                            Array.prototype.forEach.call(parent.querySelectorAll('.smf-new'), function (n) {
+                                n.classList.remove('smf-new');
+                            });
+                        }
+                        var kidsBefore = parent ? parent.children.length : 0;
                         if (data && data.items_html) {
                             btn.insertAdjacentHTML('beforebegin', data.items_html);
+                        }
+                        // neu eingefügte Karten markieren (alles zwischen alter Anzahl und Button)
+                        if (parent) {
+                            var kids = parent.children;
+                            for (var i = kidsBefore; i < kids.length - 1; i++) {
+                                if (kids[i].classList) kids[i].classList.add('smf-new');
+                            }
                         }
                         var got = (data && data.items) ? data.items.length : 0;
                         btn.setAttribute('data-start', String(start + got));
@@ -179,7 +194,7 @@ window.SMF = window.SMF || {};
                         var more = w.has_more || (typeof w.total === 'number' && w.total > start + got);
                         if (more && got > 0) {
                             btn.disabled = false;
-                            btn.textContent = 'Weitere laden …';
+                            btn.textContent = limit + ' weitere laden'; // X = Batch-Größe
                             if (window.SMF && SMF.staggerColumns && root.querySelector('.smf-layout-grid')) {
                                 try { SMF.staggerColumns(root); } catch (e) {}
                             }
@@ -190,7 +205,7 @@ window.SMF = window.SMF || {};
                     })
                     .catch(function () {
                         btn.disabled = false;
-                        btn.textContent = 'Weitere laden …';
+                        btn.textContent = limit + ' weitere laden';
                     });
             });
         });

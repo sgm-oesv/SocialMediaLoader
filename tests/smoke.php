@@ -370,8 +370,8 @@ try {
     $d9 = json_decode($b, true);
     check('feed.php: has_more=true bei 3 von 6 Items', ($d9['widget']['has_more'] ?? false) === true && count($d9['items']) === 3);
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
-    check('embed.php: „Weitere laden …“-Button (data-start=3) + column-count:3 (max_columns)',
-        str_contains($b, 'smf-more-btn') && str_contains($b, 'data-start="3"') && str_contains($b, 'column-count:3'));
+    check('embed.php: „X weitere laden“-Button (data-start=3, Label mit Batch=2) + column-count:3',
+        str_contains($b, 'smf-more-btn') && str_contains($b, 'data-start="3"') && str_contains($b, '>2 weitere laden</button>') && str_contains($b, 'column-count:3'));
     check('embed.php: stagger=false -> Stagger im Inline-Script deaktiviert', str_contains($b, 'if(false && document.querySelector(".smf-layout-grid"))'));
     SMF\Db::pdo()->exec('UPDATE widgets SET items_per_page = 10');
     // globaler Override: initial_items=2 gewinnt über items_per_page=10 -> 2 Items, total/has_more im Payload
@@ -387,6 +387,8 @@ try {
     check('widget.js: smf-more-btn + max_columns + stagger aus Payload', str_contains($bj5, 'smf-more-btn') && str_contains($bj5, 'max_columns') && str_contains($bj5, 'stagger'));
     check('widget-extra.js: bindLoadMore vorhanden', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'bindLoadMore'));
     check('widget-extra.js: bindLoadMore liest has_more aus data.widget (nicht top-level)', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'w.has_more'));
+    check('widget-extra.js: Button-Label „X weitere laden“ + smf-new-Markierung', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), "' weitere laden'") && str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'smf-new'));
+    check('widget.css: grüner Rand für nachgeladene Karten (.smf-new)', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-item.smf-new'));
     check('widget.css: .smf-more-btn Styles', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-more-btn'));
     [$s, $b] = http('GET', "$app/admin/widgets.php", null, $jar);
     check('widgets.php: iframe nicht mehr angeboten, nur JS-Snippet', !str_contains($b, 'embed.php?token=') && str_contains($b, 'widget.js?token='));

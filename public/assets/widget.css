@@ -98,3 +98,6 @@
 .smf-more-btn{display:block;width:100%;margin-top:.9rem;padding:.6rem;border:1px solid var(--line);border-radius:.7rem;background:var(--card);color:var(--accent);font-weight:600;font-size:.9rem;cursor:pointer;text-align:center}
 .smf-more-btn:hover{filter:brightness(1.03)}
 .smf-more-btn:disabled{opacity:.6;cursor:wait}
+
+/* per „Weitere laden …“ nachgeladene Karten: grüner Rand (nur die jeweils neuen) */
+.smf-item.smf-new{border-color:#43a047;box-shadow:0 0 0 2px rgba(67,160,71,.35),var(--shadow);transition:border-color .3s,box-shadow .3s}

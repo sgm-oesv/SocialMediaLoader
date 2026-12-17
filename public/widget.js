@@ -250,7 +250,7 @@
         // „Weitere laden …“-Button nach dem letzten Post (gleich breit wie die Karten)
         var hasMore = w0.has_more || (typeof w0.total === 'number' && w0.total > items.length);
         if (hasMore) {
-            var mb = el('button', 'smf-more-btn', 'Weitere laden …');
+            var mb = el('button', 'smf-more-btn', (w0.load_more_batch || 10) + ' weitere laden'); // X = Batch-Größe
             mb.type = 'button';
             mb.setAttribute('data-url', base + '/feed.php?token=' + encodeURIComponent(token));
             mb.setAttribute('data-start', String((w0.start || 0) + items.length));

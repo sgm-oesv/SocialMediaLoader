@@ -124,7 +124,8 @@ final class Widget
         // „Weitere laden …“-Button nach dem letzten Post (nur wenn es mehr gibt)
         if (FeedService::widgetHasMore($widget, count($items))) {
             $html .= '<button type="button" class="smf-more-btn" data-url="feed.php?token=' . Util::e($widget['token']) . '"'
-                . ' data-start="' . count($items) . '" data-limit="' . $disp['load_more'] . '">Weitere laden …</button>';
+                . ' data-start="' . count($items) . '" data-limit="' . $disp['load_more'] . '">'
+                . (int)$disp['load_more'] . ' weitere laden</button>';
         }
         // Spaltenanzahl auf Admin-Vorgabe begrenzen (nur Grid/Masonry)
         $itemsStyle = ($disp['max_columns'] > 0 && $layout === 'grid') ? ' style="column-count:' . $disp['max_columns'] . '"' : '';
