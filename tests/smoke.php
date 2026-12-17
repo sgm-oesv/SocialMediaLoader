@@ -428,6 +428,9 @@ try {
     check('widget-extra.js: bindLightbox/bindImageLinks/bindLoadMore idempotent (dataset.smfLb/smfImg/smfMore) + openLightbox räumt alte Overlays',
         str_contains($extraIdem, 'dataset.smfLb') && str_contains($extraIdem, 'dataset.smfImg') && str_contains($extraIdem, 'dataset.smfMore')
         && str_contains($extraIdem, "querySelectorAll('.smf-lb')"));
+    check('widget-extra.js: Scrollbar-Kompensation beim Lightbox-Öffnen (paddingRight = innerWidth - clientWidth)',
+        str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'window.innerWidth - document.documentElement.clientWidth')
+        && str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'paddingRight'));
     check('widget-extra.js: Button-Label „X weitere laden“ + smf-new-Markierung (ab kidsBefore-1, Off-by-one gefixt)', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), "' weitere laden'") && str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'smf-new') && str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'kidsBefore - 1'));
     check('widget.css: grüner Rand für nachgeladene Karten (.smf-new)', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-item.smf-new'));
     check('widget.css: .smf-more-btn Styles', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-more-btn'));

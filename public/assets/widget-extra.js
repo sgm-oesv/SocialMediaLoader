@@ -75,11 +75,13 @@ window.SMF = window.SMF || {};
             });
         }
         var closed = false;
+        var prevPad = document.body.style.paddingRight;
         function close() {
             if (closed) return;
             closed = true;
             ov.remove();
             document.body.style.overflow = '';
+            document.body.style.paddingRight = prevPad; // Scrollbar-Kompensation zurücknehmen
             document.removeEventListener('keydown', onKey);
         }
         function onKey(e) { if (e.key === 'Escape') close(); }
@@ -155,6 +157,9 @@ window.SMF = window.SMF || {};
         ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
         document.addEventListener('keydown', onKey);
         document.body.appendChild(ov);
+        // Scrollbar-Breite kompensieren, damit die Seite nicht springt, wenn der Balken wegfällt
+        var sw = window.innerWidth - document.documentElement.clientWidth;
+        if (sw > 0) document.body.style.paddingRight = sw + 'px';
         document.body.style.overflow = 'hidden';
     }
 
