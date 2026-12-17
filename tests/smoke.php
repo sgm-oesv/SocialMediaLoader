@@ -286,7 +286,7 @@ try {
     $d4 = json_decode($b, true);
     check('feed.php: socials im Payload (2 Kanäle)', count($d4['widget']['socials'] ?? []) === 2);
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
-    check('embed.php: „Folge uns …“-Karten mit Icon-Links', str_contains($b, 'Folge uns') && substr_count($b, 'smf-social-link') === 4 && str_contains($b, 'linkedin.com/company/86456647'));
+    check('embed.php: „Folge uns …“-Karte als vollflächiger Link (Icon+Karte verschmolzen, href=erster Kanal)', str_contains($b, 'Folge uns') && substr_count($b, 'smf-social-link') === 4 && str_contains($b, '<a class="smf-item smf-social-card" href="https://youtube.com/@smoke"'));
     check('embed.php: Folge-uns-Karte 2× (2. Stelle + vor-vorletzte Stelle)', substr_count($b, 'smf-social-card') === 2);
     $p1 = strpos($b, '<article');
     $pEnd1 = strpos($b, '</article>');
@@ -294,7 +294,7 @@ try {
     $p2 = strpos($b, '<article', $p1 + 1);
     check('embed.php: Social-Karte an 2. Stelle (nach erster Karte)', $p1 !== false && $pEnd1 !== false && $pSoc !== false && $p2 !== false && $pSoc > $pEnd1 && $pSoc < $p2);
     [$s, $bj] = http('GET', "$app/widget.js");
-    check('widget.js: rendert Folge-uns-Karte', str_contains($bj, 'Folge uns') && str_contains($bj, 'smf-social-card'));
+    check('widget.js: rendert Folge-uns-Karte als Link-Karte', str_contains($bj, 'Folge uns') && str_contains($bj, 'smf-social-card') && str_contains($bj, 'link(first.url'));
     [$s, $bCss2] = http('GET', "$app/assets/widget.css");
     check('widget.css: Social-Karten-Styles', str_contains($bCss2, '.smf-social-card') && str_contains($bCss2, '.smf-social-icons'));
 

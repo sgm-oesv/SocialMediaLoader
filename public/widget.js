@@ -64,15 +64,18 @@
 
     // „Folge uns …“-Karte mit Icons der Kanäle, für die ein Social-Link hinterlegt ist
     function renderSocial(socials) {
-        var art = el('article', 'smf-item smf-social-card');
+        // Icon + Karte verschmolzen: GESAMTE Karte ist ein Link (erster Kanal), Icons innen als Spans
+        var first = (socials || [])[0];
+        var art = link(first.url, 'smf-item smf-social-card');
+        art.title = first.label || first.network;
         art.appendChild(el('div', 'smf-social-title', 'Folge uns …'));
         var row = el('div', 'smf-social-icons');
-        (socials || []).forEach(function (s) {
-            var a = link(s.url, 'smf-social-link');
-            a.title = s.label || s.network;
-            a.setAttribute('aria-label', s.label || s.network);
-            a.innerHTML = iconSvg(s.network);
-            row.appendChild(a);
+        socials.forEach(function (s) {
+            var sp = el('span', 'smf-social-link');
+            sp.title = s.label || s.network;
+            sp.setAttribute('aria-label', s.label || s.network);
+            sp.innerHTML = iconSvg(s.network);
+            row.appendChild(sp);
         });
         art.appendChild(row);
         return art;
