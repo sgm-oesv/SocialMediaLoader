@@ -247,12 +247,26 @@
         var socials = (data.widget && data.widget.socials) || [];
         SOC = {};
         socials.forEach(function (s) { SOC[s.network] = s; });
-        items.forEach(function (it, idx) {
-            if (idx === 1 && n >= 2 && socials.length) wrap.appendChild(renderSocial(socials)); // 2. Stelle
-            if (idx === n - 2 && n >= 4 && socials.length) wrap.appendChild(renderSocial(socials)); // vor-vorletzte Stelle
+        items.forEach(function (it) {
             wrap.appendChild(renderItem(it));
         });
-        if (n === 1 && socials.length) wrap.appendChild(renderSocial(socials));
+        // „Folge uns …“-Karte an den konfigurierten Positionen (1-basiert, 0 = letzte Stelle);
+        // leer = Standard: 2. Stelle + vor-vorletztes Element
+        if (socials.length) {
+            var sp = (data.widget && data.widget.social_positions) || [];
+            if (!sp.length) {
+                sp = [2];
+                if (n >= 4) sp.push(n - 1); // vor-vorletzte Stelle
+            }
+            var socHasLast = sp.indexOf(0) !== -1;
+            var socNumbered = sp.filter(function (p) { return p >= 1; })
+                .sort(function (a, b) { return a - b; });
+            for (var s = socNumbered.length - 1; s >= 0; s--) { // von hinten, Indizes stabil
+                var sp2 = socNumbered[s];
+                wrap.insertBefore(renderSocial(socials), wrap.children[Math.min(sp2 - 1, wrap.children.length)] || null);
+            }
+            if (socHasLast) wrap.appendChild(renderSocial(socials));
+        }
         if (!items.length) wrap.appendChild(el('p', 'smf-empty', 'Zurzeit keine Beiträge.'));
         var nl = data.widget && data.widget.newsletter;
         if (nl && nl.enabled && /^https?:\/\//i.test(nl.action || '')) {

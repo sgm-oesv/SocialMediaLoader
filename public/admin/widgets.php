@@ -66,6 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'max_columns'  => max(0, min(6, (int)($_POST['max_columns'] ?? 0))),
             'stagger'      => !empty($_POST['stagger']),
             'load_more_batch' => max(1, min(50, (int)($_POST['load_more_batch'] ?? 10))),
+            'initial_items' => max(0, min(50, (int)($_POST['initial_items'] ?? 0))), // 0 = „Beiträge pro Ausgabe“
+            'social_positions' => preg_replace('/[^0-9,;]/', '', (string)($_POST['social_positions'] ?? '')),
             'weights'      => $weights,
             'socials'      => $socials,
             'newsletter'   => [
@@ -131,8 +133,10 @@ $nl = $o['newsletter'];
 
     <h3>Gestaltung</h3>
     <p class="muted">Layout &amp; Theme steuerst du über die data-Attribute im Embed-Snippet (data-layout / data-theme) — hier nicht mehr einstellbar.</p>
-    <label for="ipp">Beiträge pro Ausgabe / initial (1–50)</label>
+    <label for="ipp">Beiträge pro Ausgabe (1–50)</label>
     <input id="ipp" type="number" name="items_per_page" min="1" max="50" value="<?= (int)($edit['items_per_page'] ?? 10) ?>">
+    <label for="init">Initial angezeigte Posts (0 = wie „Beiträge pro Ausgabe“, 1–50)</label>
+    <input id="init" type="number" name="initial_items" min="0" max="50" value="<?= (int)$o['initial_items'] ?>">
     <label for="maxw">Maximale Breite (px, 0 = unbegrenzt)</label>
     <input id="maxw" type="number" name="max_width" min="0" max="2000" value="<?= $o['max_width'] ?>">
     <label for="align">Ausrichtung</label>
@@ -156,6 +160,9 @@ $nl = $o['newsletter'];
 
     <h3>Kanalgewichtung &amp; Social-Links</h3>
     <p class="muted">Gewicht in % (0–100) pro Kanal — jeder Kanal mit Beiträgen bekommt mind. 1 Post, Rest nach %. Social-Media-Link pro Kanal (für „Folge uns …“-Karte und Kanal-Icon in den Karten; leer = entfernt).</p>
+    <label>Positionen der „Folge uns …“-Karte (komma-separiert, z. B. „2, 5“; 1 = erste Stelle, 0 = letzte Stelle; leer = 2. Stelle + vor-vorletzte Stelle)
+        <input type="text" name="social_positions" style="width:8rem" placeholder="2, 5"
+            value="<?= Util::e(implode(',', $o['social_positions'])) ?>"></label>
     <table>
     <tr><th>Kanal</th><th>Gewicht (%)</th><th>Social-Media-Link</th></tr>
     <?php foreach (FeedService::networks() as $n): ?>

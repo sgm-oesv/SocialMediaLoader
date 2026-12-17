@@ -310,6 +310,21 @@ try {
     $pSoc = strpos($b, 'smf-social-card');
     $p2 = strpos($b, '<article', $p1 + 1);
     check('embed.php: Social-Karte an 2. Stelle (nach erster Karte)', $p1 !== false && $pEnd1 !== false && $pSoc !== false && $p2 !== false && $pSoc > $pEnd1 && $pSoc < $p2);
+    // Social-Karte-Positionen pro Widget: „1,3" -> 2 Karten an Pos 1 und 3; Payload + widget.js
+    wpatch($wid, ['social_positions' => '1,3']);
+    [$s, $b] = http('GET', "$app/embed.php?token=$token");
+    preg_match_all('/<article/', $b, $mm2, PREG_OFFSET_CAPTURE);
+    $arts2 = array_column($mm2[0], 1);
+    check('embed.php: Social-Positionen „1,3“ -> 2 Karten an Pos 1 und 3',
+        substr_count($b, 'smf-social-card') === 2 && count($arts2) >= 3
+        && str_contains(substr($b, $arts2[0], 60), 'smf-social-card')
+        && str_contains(substr($b, $arts2[2], 60), 'smf-social-card'));
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $dSp = json_decode($b, true);
+    check('feed.php: social_positions im Payload = [1,3]', ($dSp['widget']['social_positions'] ?? null) === [1, 3]);
+    [$s, $bjSp] = http('GET', "$app/widget.js");
+    check('widget.js: Social-Positionen aus Payload (social_positions)', str_contains($bjSp, 'social_positions'));
+    wpatch($wid, ['social_positions' => '']);
     [$s, $bj] = http('GET', "$app/widget.js");
     check('widget.js: rendert Folge-uns-Karte', str_contains($bj, 'Folge uns') && str_contains($bj, 'smf-social-card'));
     [$s, $bCss2] = http('GET', "$app/assets/widget.css");
@@ -397,6 +412,14 @@ try {
     [$s, $b] = http('GET', "$app/embed.php?token=$token");
     check('embed.php: bei has_more -> „Weitere laden …“-Button sichtbar', str_contains($b, 'smf-more-btn'));
     SMF\Db::pdo()->exec('UPDATE widgets SET items_per_page = 10');
+    // initial_items (pro Widget) gewinnt über items_per_page: 2 -> 2 Items, total=6, has_more=true
+    wpatch($wid, ['initial_items' => 2]);
+    [$s, $b] = http('GET', "$app/feed.php?token=$token");
+    $d10b = json_decode($b, true);
+    check('initial_items=2 überschreibt Widget-ipp=10: 2 Items, total=6, has_more=true, initial_items im Payload',
+        count($d10b['items']) === 2 && ($d10b['widget']['total'] ?? -1) === 6 && ($d10b['widget']['has_more'] ?? false) === true
+        && ($d10b['widget']['initial_items'] ?? -1) === 2);
+    wpatch($wid, ['initial_items' => 0]);
     [$s, $bj5] = http('GET', "$app/widget.js");
     check('widget.js: smf-more-btn + max_columns + stagger aus Payload', str_contains($bj5, 'smf-more-btn') && str_contains($bj5, 'max_columns') && str_contains($bj5, 'stagger'));
     check('widget-extra.js: bindLoadMore vorhanden', str_contains((string)@file_get_contents("$root/public/assets/widget-extra.js"), 'bindLoadMore'));

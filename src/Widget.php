@@ -19,7 +19,8 @@ final class Widget
     {
         $wid = (int)$widget['id'];
         $o = Settings::widgetOpts($wid); // alle Widget-Einstellungen (Gestaltung/Gewichtung/Newsletter/Social)
-        $limit = $limit ?? (int)$widget['items_per_page'];
+        // initial: initial_items > 0 gewinnt, sonst items_per_page des Widgets
+        $limit = $limit ?? ($o['initial_items'] > 0 ? $o['initial_items'] : (int)$widget['items_per_page']);
         $items = FeedService::widgetItems($widget, $limit, $start);
         // pro Load-more-Klick abwechselnd Social-Karte (ungerader Batch) / Newsletter-Karte (gerader Batch)
         $altCard = ($batch % 2 === 1) ? self::socialCardHtml($wid) : self::newsletterCardHtml($wid);
@@ -37,6 +38,8 @@ final class Widget
                 'max_columns'  => $o['max_columns'],   // 0 = automatisch
                 'stagger'      => $o['stagger'],       // zufällige Sprünge an/aus
                 'load_more_batch' => $o['load_more'],
+                'initial_items' => $o['initial_items'], // 0 = items_per_page
+                'social_positions' => $o['social_positions'], // leer = 2. + vor-vorletzte Stelle
                 'start'        => $start,
                 'batch'        => $batch,
                 'total'        => FeedService::widgetItemCount($widget),
@@ -120,7 +123,8 @@ final class Widget
         $wid = (int)$widget['id'];
         $o = Settings::widgetOpts($wid);
         $disp = ['max_columns' => $o['max_columns'], 'stagger' => $o['stagger'], 'load_more' => $o['load_more']];
-        $limit = max(1, min(50, (int)$widget['items_per_page']));
+        // initial: initial_items > 0 gewinnt, sonst items_per_page des Widgets
+        $limit = max(1, min(50, $o['initial_items'] > 0 ? $o['initial_items'] : (int)$widget['items_per_page']));
         $items = FeedService::widgetItems($widget, $limit);
         $css = (string)file_get_contents(__DIR__ . '/../public/assets/widget.css');
         $accent = $o['button_color']; // validiertes Hex — überschreibt --accent
@@ -266,10 +270,27 @@ final class Widget
         }
         $cards = self::itemCards($items, $widget);
         $n = count($cards);
-        // „Folge uns …“-Karte an 2. Stelle und als vor-vorletztes Element
-        if ($n >= 2) { array_splice($cards, 1, 0, [self::socialCardHtml($wid)]); }
-        if ($n >= 4) { array_splice($cards, $n - 1, 0, [self::socialCardHtml($wid)]); }
-        if ($n === 1) { $cards[] = self::socialCardHtml($wid); }
+        // „Folge uns …“-Karte an den konfigurierten Positionen (1-basiert, komma-separiert; 0 = letzte Stelle).
+        // Leer = Standard: 2. Stelle und vor-vorletztes Element.
+        $socHtml = self::socialCardHtml($wid);
+        if ($socHtml !== '') {
+            $socPos = Settings::widgetOpts($wid)['social_positions'];
+            if ($socPos) {
+                $socLast = in_array(0, $socPos, true);
+                $socNum = array_values(array_filter($socPos, static fn($p) => $p >= 1));
+                sort($socNum);
+                foreach (array_reverse($socNum) as $pos) { // von hinten, damit Indizes stabil bleiben
+                    array_splice($cards, min($pos - 1, count($cards)), 0, [$socHtml]);
+                }
+                if ($socLast) {
+                    $cards[] = $socHtml;
+                }
+            } else {
+                if ($n >= 2) { array_splice($cards, 1, 0, [$socHtml]); }
+                if ($n >= 4) { array_splice($cards, $n - 1, 0, [$socHtml]); }
+                if ($n === 1) { $cards[] = $socHtml; }
+            }
+        }
         // Newsletter-Karte an den konfigurierten Positionen (1-basiert, komma-separiert; 0/leer = letztes Element)
         $nlHtml = self::newsletterCardHtml($wid);
         if ($nlHtml !== '') {

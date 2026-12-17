@@ -108,12 +108,10 @@ final class Settings
         return $out ?: self::socialsGlobal();
     }
 
-    /** @return array{enabled:bool,action:string,title:string,email_name:string,hidden:string,positions:list<int>,success_text:string} */
-    private static function sanitizeNewsletter(array $nl): array
+    /** @return list<int> 1-basierte Positionen (0 = letzte Stelle), sanitized; $default wenn leer/ungültig */
+    private static function sanitizePositions($raw, array $default): array
     {
-        $g = self::newsletterGlobal();
         $positions = [];
-        $raw = $nl['positions'] ?? null;
         if (is_array($raw)) {
             foreach ($raw as $p) {
                 $p = (int)$p;
@@ -129,12 +127,20 @@ final class Settings
                 }
             }
         } else {
-            $positions = $g['positions'];
+            $positions = $default;
         }
+        sort($positions);
+        return $positions;
+    }
+
+    /** @return array{enabled:bool,action:string,title:string,email_name:string,hidden:string,positions:list<int>,success_text:string} */
+    private static function sanitizeNewsletter(array $nl): array
+    {
+        $g = self::newsletterGlobal();
+        $positions = self::sanitizePositions($nl['positions'] ?? null, $g['positions']);
         if (!$positions) {
             $positions = [0];
         }
-        sort($positions);
         $emailName = (string)($nl['email_name'] ?? $g['email_name']);
         $title = trim((string)($nl['title'] ?? $g['title']));
         $success = trim((string)($nl['success_text'] ?? $g['success_text']));
@@ -151,7 +157,7 @@ final class Settings
 
     /**
      * Komplette, sanitizede Widget-Optionen (Widget-Einstellungen > globale Defaults).
-     * @return array{max_width:int,align:string,button_color:string,max_columns:int,stagger:bool,load_more:int,weights:array<string,int>,socials:list<array{network:string,label:string,url:string}>,newsletter:array}
+     * @return array{max_width:int,align:string,button_color:string,max_columns:int,stagger:bool,load_more:int,initial_items:int,social_positions:list<int>,weights:array<string,int>,socials:list<array{network:string,label:string,url:string}>,newsletter:array}
      */
     public static function widgetOpts(int $widgetId): array
     {
@@ -166,6 +172,8 @@ final class Settings
             'max_columns'  => max(0, min(6, (int)($o['max_columns'] ?? self::get('max_columns', 0)))),
             'stagger'      => array_key_exists('stagger', $o) ? (bool)$o['stagger'] : (bool)self::get('stagger', true),
             'load_more'    => max(1, min(50, (int)($o['load_more_batch'] ?? self::get('load_more_batch', 10)))),
+            'initial_items' => max(0, min(50, (int)($o['initial_items'] ?? self::get('initial_items', 0)))), // 0 = „Beiträge pro Ausgabe“ des Widgets
+            'social_positions' => self::sanitizePositions($o['social_positions'] ?? self::get('social_positions', ''), []), // leer = Standard (2. + vor-vorletzte Stelle)
             'weights'      => self::sanitizeWeights($weights),
             'socials'      => self::sanitizeSocials(array_key_exists('socials', $o) ? $o['socials'] : null),
             'newsletter'   => self::sanitizeNewsletter(is_array($o['newsletter'] ?? null) ? $o['newsletter'] : []),
