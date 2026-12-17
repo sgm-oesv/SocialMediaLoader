@@ -396,6 +396,9 @@ try {
     // Konto-Seite account.php: Username im Header verlinkt, Passwort + Benutzername änderbar
     [$s, $b] = http('GET', "$app/admin/index.php", null, $jar);
     check('Header: Username verlinkt auf account.php', str_contains($b, 'href="account.php"'));
+    check('Header: „Über“-Link vor dem Usernamen', (bool)preg_match('/<a href="about\.php">Über<\/a> · <a href="account\.php"/', $b));
+    [$s, $ab2] = http('GET', "$app/admin/about.php", null, $jar);
+    check('about.php: 200 + Kurzbeschreibung + KI-Projekt/OeSV-Hinweis', $s === 200 && str_contains($ab2, 'SocialMediaLoader') && str_contains($ab2, 'KI-Programmierprojekte') && str_contains($ab2, 'OeSV'));
     [$s, $b] = http('GET', "$app/admin/account.php", null, $jar);
     check('account.php erreichbar + Username-Feld', $s === 200 && str_contains($b, 'name="new_username"'));
     [$s, $b] = http('GET', "$app/admin/settings.php", null, $jar);

@@ -25,7 +25,7 @@ final class AdminPage
             $cls = $href === $active ? ' class="active"' : '';
             echo '<a href="' . $href . '"' . $cls . '>' . Util::e($label) . '</a>';
         }
-        echo '</nav><span class="who"><a href="account.php" class="who-user" title="Konto (Benutzername/Passwort)">' . Util::e($user['username'] ?? '') . '</a> · <a href="logout.php">Logout</a></span></header>'
+        echo '</nav><span class="who"><a href="about.php">Über</a> · <a href="account.php" class="who-user" title="Konto (Benutzername/Passwort)">' . Util::e($user['username'] ?? '') . '</a> · <a href="logout.php">Logout</a></span></header>'
             . '<main><h1>' . Util::e($title) . '</h1>'
             . self::flashHtml();
     }
