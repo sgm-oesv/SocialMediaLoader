@@ -42,19 +42,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Settings::set('stagger', !empty($_POST['stagger']));
         Settings::set('initial_items', max(0, min(50, (int)($_POST['initial_items'] ?? 0)))); // 0 = pro Widget
         Settings::set('load_more_batch', max(1, min(50, (int)($_POST['load_more_batch'] ?? 10))));
-        // Passwort-Wechsel (alle Felder leer = unverändert)
-        $pwOld = (string)($_POST['pw_old'] ?? '');
-        $pwNew = (string)($_POST['pw_new'] ?? '');
-        $pwNew2 = (string)($_POST['pw_new2'] ?? '');
-        if ($pwOld !== '' || $pwNew !== '' || $pwNew2 !== '') {
-            if ($pwNew !== $pwNew2) {
-                $flash = ['error', 'Passwort nicht geändert: neues Passwort stimmt nicht überein.'];
-            } else {
-                $u = Auth::user();
-                $res = $u ? Auth::changePassword((int)$u['id'], $pwOld, $pwNew) : 'Nicht eingeloggt.';
-                $flash = $res === true ? ['ok', 'Einstellungen gespeichert. Passwort geändert.'] : ['error', 'Passwort nicht geändert: ' . $res];
-            }
-        }
     }
     if ($form === '' || $form === 'networks') {
         // Kanal-Gewichtung (% pro Netzwerk, 0-100; alle 0 = gleichmäßige Verteilung)
@@ -145,11 +132,7 @@ $labels = FeedService::networkLabels();
     <label>Posts pro Klick auf „Weitere laden …“ (1–50)
         <input type="number" name="load_more_batch" min="1" max="50" style="width:5rem" value="<?= $disp['load_more'] ?>"></label>
 
-    <h3>Passwort ändern</h3>
-    <label>Aktuelles Passwort <input type="password" name="pw_old" autocomplete="current-password"></label>
-    <label>Neues Passwort (min. 8 Zeichen) <input type="password" name="pw_new" autocomplete="new-password"></label>
-    <label>Neues Passwort wiederholen <input type="password" name="pw_new2" autocomplete="new-password"></label>
-    <p class="muted">Leer lassen = Passwort unverändert.</p>
+    <p class="muted">Benutzername &amp; Passwort ändern: Klick auf den Usernamen rechts oben (Konto).</p>
     <button type="submit">Speichern</button>
 </form>
 </div>

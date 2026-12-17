@@ -104,6 +104,24 @@ final class Auth
         return true;
     }
 
+    /** Benutzername ändern (Format + Unique prüfen, Session aktualisieren). @return true|string */
+    public static function changeUsername(int $userId, string $new)
+    {
+        self::start();
+        $new = trim($new);
+        if (!preg_match('/^[A-Za-z0-9_.-]{3,32}$/', $new)) {
+            return 'erlaubt: 3–32 Zeichen aus A–Z, a–z, 0–9, _ . -';
+        }
+        $st = Db::pdo()->prepare('SELECT id FROM users WHERE username = ? AND id <> ?');
+        $st->execute([$new, $userId]);
+        if ($st->fetch()) {
+            return 'bereits vergeben.';
+        }
+        Db::pdo()->prepare('UPDATE users SET username = ? WHERE id = ?')->execute([$new, $userId]);
+        $_SESSION['uname'] = $new;
+        return true;
+    }
+
     /** Passwort ändern (altes prüfen, neues setzen). @return true|string true bei Erfolg, sonst Fehlermeldung */
     public static function changePassword(int $userId, string $old, string $new)
     {

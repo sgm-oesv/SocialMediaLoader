@@ -390,14 +390,33 @@ try {
     check('widget.css: .smf-more-btn Styles', str_contains((string)@file_get_contents("$root/public/assets/widget.css"), '.smf-more-btn'));
     [$s, $b] = http('GET', "$app/admin/widgets.php", null, $jar);
     check('widgets.php: iframe nicht mehr angeboten, nur JS-Snippet', !str_contains($b, 'embed.php?token=') && str_contains($b, 'widget.js?token='));
-    // Passwort-Wechsel: neu einloggen mit neuem Passwort, altes schlägt fehl
-    http('POST', "$app/admin/settings.php", ['csrf' => $csrf3, 'smf_form' => 'general', 'cache_ttl' => '0', 'base_url' => $app, 'cron_key' => '', 'pw_old' => 'geheim123', 'pw_new' => 'neu12345', 'pw_new2' => 'neu12345'], $jar);
+    // Konto-Seite account.php: Username im Header verlinkt, Passwort + Benutzername änderbar
+    [$s, $b] = http('GET', "$app/admin/index.php", null, $jar);
+    check('Header: Username verlinkt auf account.php', str_contains($b, 'href="account.php"'));
+    [$s, $b] = http('GET', "$app/admin/account.php", null, $jar);
+    check('account.php erreichbar + Username-Feld', $s === 200 && str_contains($b, 'name="new_username"'));
+    [$s, $b] = http('GET', "$app/admin/settings.php", null, $jar);
+    check('settings.php: kein Passwort-Feld mehr', !str_contains($b, 'pw_old'));
+    // Passwort wechseln über account.php
+    [$s, $ab] = http('GET', "$app/admin/account.php", null, $jar);
+    $csrfA = csrfFrom($ab);
+    http('POST', "$app/admin/account.php", ['csrf' => $csrfA, 'new_username' => 'admin', 'pw_old' => 'geheim123', 'pw_new' => 'neu12345', 'pw_new2' => 'neu12345'], $jar);
     [$s, $lb] = http('GET', "$app/admin/login.php", null, []);
     [$s2] = http('POST', "$app/admin/login.php", ['csrf' => csrfFrom($lb), 'username' => 'admin', 'password' => 'neu12345'], []);
-    check('Passwort-Wechsel: neues Passwort loggt ein (302)', $s2 === 302);
+    check('Passwort-Wechsel (account.php): neues Passwort loggt ein (302)', $s2 === 302);
     [$s, $lb] = http('GET', "$app/admin/login.php", null, []);
     [$s3] = http('POST', "$app/admin/login.php", ['csrf' => csrfFrom($lb), 'username' => 'admin', 'password' => 'geheim123'], []);
-    check('Passwort-Wechsel: altes Passwort abgelehnt (kein 302)', $s3 !== 302);
+    check('Passwort-Wechsel (account.php): altes Passwort abgelehnt (kein 302)', $s3 !== 302);
+    // Benutzername wechseln über account.php
+    [$s, $ab] = http('GET', "$app/admin/account.php", null, $jar);
+    $csrfA = csrfFrom($ab);
+    http('POST', "$app/admin/account.php", ['csrf' => $csrfA, 'new_username' => 'admin2', 'pw_old' => '', 'pw_new' => '', 'pw_new2' => ''], $jar);
+    [$s, $lb] = http('GET', "$app/admin/login.php", null, []);
+    [$s4] = http('POST', "$app/admin/login.php", ['csrf' => csrfFrom($lb), 'username' => 'admin2', 'password' => 'neu12345'], []);
+    check('Benutzername geändert (account.php): Login mit admin2 klappt (302)', $s4 === 302);
+    [$s, $lb] = http('GET', "$app/admin/login.php", null, []);
+    [$s5] = http('POST', "$app/admin/login.php", ['csrf' => csrfFrom($lb), 'username' => 'admin', 'password' => 'neu12345'], []);
+    check('Benutzername geändert: alter Name abgelehnt (kein 302)', $s5 !== 302);
 
     // Widget-Einstellungen: max_width + align pro Widget
     $wid = (int)SMF\Db::pdo()->query('SELECT id FROM widgets LIMIT 1')->fetchColumn();
