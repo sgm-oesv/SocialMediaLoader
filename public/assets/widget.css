@@ -106,7 +106,3 @@
 .smf-soc{display:inline-flex;line-height:0;margin-left:.4rem}
 .smf-soc svg{width:18px;height:18px;border-radius:50%}
 .smf-soc:hover svg{opacity:.85}
-
-/* „Folge uns …“-Karte als vollflächiger Link (Icon + Karte verschmolzen) */
-a.smf-social-card{display:block;text-decoration:none;color:inherit;cursor:pointer}
-a.smf-social-card:hover{box-shadow:0 0 0 2px var(--accent),var(--shadow)}

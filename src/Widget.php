@@ -106,16 +106,13 @@ final class Widget
         if (!$socials) {
             return '';
         }
-        // Icon + Karte verschmolzen: die GESAMTE Karte ist ein Link (erster konfigurierter Kanal),
-        // die Icons innen sind Spans (keine verschachtelten <a>).
-        $first = $socials[0];
-        $out = '<a class="smf-item smf-social-card" href="' . Util::e($first['url']) . '" target="_blank" rel="noopener noreferrer"'
-            . ' title="' . Util::e($first['label']) . '"><div class="smf-social-title">Folge uns …</div><div class="smf-social-icons">';
+        $out = '<article class="smf-item smf-social-card"><div class="smf-social-title">Folge uns …</div><div class="smf-social-icons">';
         foreach ($socials as $s) {
-            $out .= '<span class="smf-social-link" title="' . Util::e($s['label']) . '" aria-label="' . Util::e($s['label']) . '">'
-                . self::socialIcon($s['network']) . '</span>';
+            $out .= '<a class="smf-social-link" href="' . Util::e($s['url']) . '" target="_blank" rel="noopener noreferrer"'
+                . ' title="' . Util::e($s['label']) . '" aria-label="' . Util::e($s['label']) . '">'
+                . self::socialIcon($s['network']) . '</a>';
         }
-        return $out . '</div></a>';
+        return $out . '</div></article>';
     }
 
     /** Komplettes HTML-Dokument fürs iframe (embed.php). Alle Feed-Daten escaped. */
