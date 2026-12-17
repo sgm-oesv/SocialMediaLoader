@@ -184,7 +184,12 @@ window.SMF = window.SMF || {};
                         if (parent) {
                             var kids = parent.children;
                             for (var i = kidsBefore - 1; i < kids.length; i++) {
-                                if (kids[i] !== btn && kids[i].classList) kids[i].classList.add('smf-new');
+                                // Button + Social-/Newsletter-Karten nicht grün markieren — nur Post-Karten
+                                if (kids[i] !== btn && kids[i].classList
+                                    && !kids[i].classList.contains('smf-social-card')
+                                    && !kids[i].classList.contains('smf-newsletter')) {
+                                    kids[i].classList.add('smf-new');
+                                }
                             }
                         }
                         var got = (data && data.items) ? data.items.length : 0;

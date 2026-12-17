@@ -363,8 +363,9 @@ try {
         ($d7['widget']['max_columns'] ?? null) === 3 && ($d7['widget']['stagger'] ?? null) === false && ($d7['widget']['load_more_batch'] ?? null) === 2);
     [$s, $b] = http('GET', "$app/feed.php?token=$token&start=4&limit=2");
     $d8 = json_decode($b, true);
-    check('feed.php: start=4&limit=2 -> 2 Items ab Offset, items_html-Fragment vorhanden',
-        count($d8['items'] ?? []) === 2 && ($d8['widget']['start'] ?? -1) === 4 && !empty($d8['items_html']));
+    check('feed.php: start=4&limit=2 -> 2 Items ab Offset, items_html mit Social-Karte',
+        count($d8['items'] ?? []) === 2 && ($d8['widget']['start'] ?? -1) === 4 && !empty($d8['items_html'])
+        && str_contains((string)$d8['items_html'], 'smf-social-card') && str_contains((string)$d8['items_html'], 'linkedin.com/company/86456647'));
     SMF\Db::pdo()->exec('UPDATE widgets SET items_per_page = 3');
     [$s, $b] = http('GET', "$app/feed.php?token=$token");
     $d9 = json_decode($b, true);

@@ -40,7 +40,8 @@ final class Widget
                 'align'        => $opts['align'],     // left|center|right
             ],
             'items' => $items,
-            'items_html' => self::itemsOnlyHtml($items, $widget), // escaped Fragment fürs Nachladen
+            // escaped Fragment fürs Nachladen: Posts + „Folge uns …“-Social-Karte (Kanäle aus den Einstellungen)
+            'items_html' => self::itemsOnlyHtml($items, $widget) . self::socialCardHtml(),
         ];
     }
 
