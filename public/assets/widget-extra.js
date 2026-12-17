@@ -180,11 +180,11 @@ window.SMF = window.SMF || {};
                         if (data && data.items_html) {
                             btn.insertAdjacentHTML('beforebegin', data.items_html);
                         }
-                        // neu eingefügte Karten markieren (alles zwischen alter Anzahl und Button)
+                        // neu eingefügte Karten markieren: ab kidsBefore-1 (Button war schon vor dem Einfügen das letzte Kind)
                         if (parent) {
                             var kids = parent.children;
-                            for (var i = kidsBefore; i < kids.length - 1; i++) {
-                                if (kids[i].classList) kids[i].classList.add('smf-new');
+                            for (var i = kidsBefore - 1; i < kids.length; i++) {
+                                if (kids[i] !== btn && kids[i].classList) kids[i].classList.add('smf-new');
                             }
                         }
                         var got = (data && data.items) ? data.items.length : 0;
